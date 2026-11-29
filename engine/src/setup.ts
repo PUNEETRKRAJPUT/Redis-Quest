@@ -4,14 +4,14 @@ import {
   SETUP_FORBIDDEN_COMMANDS,
   type TemplateContext,
 } from '@quest/shared';
-import type { LoadedLevel } from '@quest/shared';
+import type { LoadedLevel, SqlExecutor } from '@quest/shared';
 import type { RedisManager } from './redis.js';
 
 export class SetupRefusedError extends Error {}
 
 export interface SetupResult {
   ran: number;
-  /** `sql` and `script` steps need Postgres and the runner; they are not executed by the P0-06 skeleton. */
+  /** `script` steps need the runner and are not executed here; `sql` steps are listed too when no executor was given. */
   skipped: { index: number; kind: 'sql' | 'script' }[];
 }
 
@@ -27,6 +27,7 @@ export async function runSetup(
   level: LoadedLevel,
   ctx: TemplateContext,
   redis: RedisManager,
+  sql?: SqlExecutor,
 ): Promise<SetupResult> {
   const steps = level.level.setup ?? [];
   const result: SetupResult = { ran: 0, skipped: [] };
@@ -36,6 +37,14 @@ export async function runSetup(
   for (const [index, step] of rendered.entries()) {
     if ('cmd' in step) {
       await redis.send(step.cmd);
+      result.ran += 1;
+    } else if ('sql' in step && sql) {
+      try {
+        await sql.query(step.sql);
+      } catch (err) {
+        // Same shape as a failing Redis step: the error propagates and fails the level start.
+        throw new Error(`setup step ${index + 1} (sql) failed: ${(err as Error).message}`);
+      }
       result.ran += 1;
     } else {
       result.skipped.push({ index, kind: 'sql' in step ? 'sql' : 'script' });

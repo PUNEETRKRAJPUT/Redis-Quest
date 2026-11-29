@@ -11,6 +11,7 @@ import {
   verdict as decide,
   type EventVerifier,
   type LoadedLevel,
+  type SqlExecutor,
   type TemplateContext,
   type VerifySpec,
 } from '@quest/shared';
@@ -57,6 +58,8 @@ export interface VerifierDeps {
   run?: RunFn;
   runLoad?: LoadRunner;
   app?: AppControl;
+  /** E-07: runs `sql` fixture steps; without it they are refused, as before. */
+  sql?: SqlExecutor;
 }
 
 export interface VerifyRequest {
@@ -280,7 +283,7 @@ export class Verifier {
     const module = slotFile(v.slot);
     const details: Record<string, unknown> = { slot: v.slot, module: module ?? null };
     const steps = await loadFixtureSteps(level, v.fixtures, req.templateCtx);
-    const fixtureError = await runFixtureSteps(steps, this.send);
+    const fixtureError = await runFixtureSteps(steps, this.send, this.d.sql);
     if (fixtureError) {
       return {
         ok: false,

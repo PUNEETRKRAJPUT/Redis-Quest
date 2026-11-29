@@ -35,3 +35,5 @@ export {
   TargetError,
 } from './target.js';
 export type { TargetKind, ParsedTarget, TargetClientOptions, TargetClient } from './target.js';
+export { createSqlExecutor } from './sql.js';
+export type { SqlExecutor, SqlPoolLike } from './sql.js';

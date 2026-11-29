@@ -6,7 +6,13 @@ import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyReply } from 'fastify';
 import type { Logger } from 'pino';
-import { parseTarget, SLOT_NAME, TemplateError } from '@quest/shared';
+import {
+  createSqlExecutor,
+  parseTarget,
+  SLOT_NAME,
+  TemplateError,
+  type SqlExecutor,
+} from '@quest/shared';
 import { etagOf, matchesEtag, type AppConfig } from './appconfig.js';
 import { cliCommandLabel, DANGEROUS_COMMANDS, isBusyReply, isScriptKilled, runCli } from './cli.js';
 import { CommandDocsInputError, parseNames, pickDocs, type CommandDocs } from './command-docs.js';
@@ -83,6 +89,8 @@ export interface Deps {
   commandDocs?: CommandDocs;
   /** Test seam: replaces autocannon for traffic runs (verifier and on-demand). */
   runLoad?: LoadRunner;
+  /** Test seam: replaces the lazy Postgres executor for `sql` steps (E-07). */
+  sql?: SqlExecutor;
 }
 
 /** State that lives outside progress.json until a player exists (and is copied into it afterwards). */
@@ -199,6 +207,9 @@ export async function buildServer(d: Deps): Promise<FastifyInstance> {
   });
 
   // P0-09: the verifier engine (one per server); it taps app metric pushes and keeps its own event log.
+  // E-07: one lazy executor per engine for `sql` steps; it connects on the first one and closes with the server.
+  const sql = d.sql ?? createSqlExecutor(cfg.databaseUrl);
+  app.addHook('onClose', async () => sql.close());
   const verifyCfg = loadVerifyConfig({ progressDir: cfg.progressDir, port: cfg.port });
   const verifier = new Verifier({
     cfg: verifyCfg,
@@ -206,6 +217,7 @@ export async function buildServer(d: Deps): Promise<FastifyInstance> {
     bus,
     redis,
     metrics,
+    sql,
     ...(d.runLoad ? { runLoad: d.runLoad } : {}),
   });
   verifier.startCommandCheck();
@@ -607,9 +619,14 @@ export async function buildServer(d: Deps): Promise<FastifyInstance> {
             }
           }
         }
-        const setup = await runSetup(entry.level, templateContext(cfg, p, entry), redis);
+        const setup = await runSetup(entry.level, templateContext(cfg, p, entry), redis, sql);
         if (eff.drawn) {
-          const more = await runSetup(eff.drawn.level, templateContext(cfg, p, eff.drawn), redis);
+          const more = await runSetup(
+            eff.drawn.level,
+            templateContext(cfg, p, eff.drawn),
+            redis,
+            sql,
+          );
           setup.ran += more.ran;
           setup.skipped.push(...more.skipped);
         }

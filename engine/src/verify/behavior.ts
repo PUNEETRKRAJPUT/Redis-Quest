@@ -11,6 +11,7 @@ import {
   type JsonValue,
   type LoadedLevel,
   type SetupStep,
+  type SqlExecutor,
   type TemplateContext,
 } from '@quest/shared';
 import { assertSetupCommandAllowed } from '../setup.js';
@@ -197,8 +198,17 @@ export async function loadFixtureSteps(
 export async function runFixtureSteps(
   steps: readonly SetupStep[],
   send: SendCommand,
+  sql?: SqlExecutor,
 ): Promise<string | null> {
   for (const [i, step] of steps.entries()) {
+    if ('sql' in step && sql) {
+      try {
+        await sql.query(step.sql);
+      } catch (err) {
+        return `fixtures step ${i + 1} failed: ${(err as Error).message}`;
+      }
+      continue;
+    }
     if (!('cmd' in step)) {
       // Never skip silently: a skipped reset could make a wrong solution pass.
       return `fixtures step ${i + 1} is a ${'sql' in step ? 'sql' : 'script'} step, which the engine cannot run yet`;
