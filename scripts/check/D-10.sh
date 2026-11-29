@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # D-10 acceptance: the launch kit. No Docker, nothing posted, nothing sent to GitHub. Bash 3.2 compatible.
 # ci: docker-free
-#   - the site builds from the repository and has its five pages, 96 level rows, and no reference to another origin;
+#   - the site builds from the repository and has its five pages, 101 level rows, and no reference to another origin;
 #   - the Pages workflow publishes only when PAGES_ENABLED is true;
 #   - twenty issue drafts, each well-formed and naming at least one file that exists; the create script's dry run works;
 #   - the four posts and the README carry the "not affiliated" line; the thread posts fit in 280 characters; no
@@ -33,7 +33,7 @@ for i in map mock-interview show-me-gallery terminal-target what-you-built; do
   [ -s "site/img/$i.jpg" ] && pass "screenshot $i copied" || fail "screenshot $i missing"
 done
 ROWS=$(grep -c '<tr id="[a-z0-9-]*-[0-9][0-9]-' site/levels.html)
-[ "$ROWS" -eq 96 ] && pass "the catalogue has 96 level rows" || fail "the catalogue has $ROWS level rows, expected 96"
+[ "$ROWS" -eq 101 ] && pass "the catalogue has 101 level rows" || fail "the catalogue has $ROWS level rows, expected 101"
 if grep -E 'src="https?:|<link[^>]*href="https?:|url\(https?:|@import|<script|<iframe|<video' site/*.html site/style.css >/dev/null; then
   fail "the site references another origin or embeds something"
 else
@@ -84,7 +84,7 @@ for f in scripts/site/*.mjs scripts/launch/*.mjs; do ok_if "node --check $f" nod
 for f in scripts/launch/create-issues.sh scripts/check/D-10.sh; do ok_if "bash -n $f" bash -n "$f"; done
 ok_if "prettier: site generator, facts script, README" pnpm --silent exec prettier --check scripts/site scripts/launch/facts.mjs
 ok_if "prettier: README.md" pnpm --silent exec prettier --check --ignore-path /dev/null README.md
-ok_if "C-POL's README rows still hold (levels:validate says 96)" sh -c 'pnpm --silent --filter @quest/shared levels:validate levels | grep -q "8 chapter(s), 96 level(s)"'
+ok_if "C-POL's README rows still hold (levels:validate says 101)" sh -c 'pnpm --silent --filter @quest/shared levels:validate levels | grep -q "9 chapter(s), 101 level(s)"'
 
 echo
 if [ "$FAILS" -eq 0 ]; then echo "D-10: ALL CHECKS PASSED"; exit 0; fi

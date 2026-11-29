@@ -25,7 +25,7 @@ page is a four-second spinner", "the leaderboard is gone after a restart"), and 
 it, against a real Redis 8, a real Postgres and real load on your own Mac: type commands in a terminal, or write one
 JavaScript function that the game loads into a running Fastify app.
 
-There are 8 chapters and 96 levels, from `docker compose up` to a Sentinel failover and a cluster migration. Nothing
+There are 9 chapters and 101 levels, from `docker compose up` to a Sentinel failover and a cluster migration. Nothing
 is graded by reading your code. A level declares checks that run against the live stack: your function is called on
 a sandboxed runner (a hundred or two hundred times at once when the lesson is a race), traffic is run against the app
 and compared with a baseline the game recorded itself, and Redis is read back with read-only commands. A verdict of
@@ -48,8 +48,8 @@ A few details that did not fit above.
 What a level is: one YAML file (story, a brainstorm step where you commit to a guess before any teaching, a short
 lesson, the task, the checks) plus a reference solution and at least one known-wrong solution. A grading harness
 plays every declared solution through the real engine and compares the verdict with what the level declares, so a
-level whose "wrong" answer actually passes is caught. In the level files today, 93 levels carry their own solutions
-(297 declared in total, 26 of them marked "works, but wrong"); the three mock interviews in the finale draw one of
+level whose "wrong" answer actually passes is caught. In the level files today, 98 levels carry their own solutions
+(318 declared in total, 26 of them marked "works, but wrong"); the three mock interviews in the finale draw one of
 the earlier use cases at random and grade it with that level's solutions.
 
 What is real and what is not: the Redis, Postgres, load generator and app are real. The players are fake and the

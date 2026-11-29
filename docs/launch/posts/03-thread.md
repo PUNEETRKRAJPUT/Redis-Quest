@@ -15,7 +15,7 @@ Image: `docs/img/map.jpg`. Alt: The season map: each chapter a match night with 
 
 **2/7**
 
-You are the backend dev. Each chapter opens as a chat thread: "the stats page is a four-second spinner", "the leaderboard is gone". 8 chapters, 96 levels, from docker compose up to a Sentinel failover and a cluster.
+You are the backend dev. Each chapter opens as a chat thread: "the stats page is a four-second spinner", "the leaderboard is gone". 9 chapters, 101 levels, from docker compose up to a Sentinel failover and a cluster.
 
 **3/7**
 

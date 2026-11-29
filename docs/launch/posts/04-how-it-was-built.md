@@ -8,7 +8,7 @@ owner. If the project is renamed (see `docs/launch/CHECKLIST.md`) change the nam
 
 # How I built a Redis learning game with coding agents, and the day a check stopped my own game
 
-Redis Quest is a local game for backend engineers who have never used Redis: eight chapters, 96 levels, a fictional
+Redis Quest is a local game for backend engineers who have never used Redis: nine chapters, 101 levels, a fictional
 cricket league, Docker Compose on an Apple Silicon Mac. You play the backend developer of a fantasy cricket app, and
 each level is one thing that went wrong that night, fixed against a real Redis, a real Postgres and real traffic. It
 is an independent project and is not affiliated with or endorsed by Redis. Its repository is public and MIT licensed:
@@ -56,7 +56,7 @@ connections on a shared server has to count its own.
 ## Checks that grade the levels, not just the code
 
 Every level (the three drawn mock interviews aside) ships a reference solution and at least one known-wrong one, each
-declaring the verdict it must get. In the level files today that is 93 levels carrying 297 declared solutions, 26 of
+declaring the verdict it must get. In the level files today that is 98 levels carrying 318 declared solutions, 26 of
 them marked "works, but wrong". A grading harness (`scripts/grade/grade.sh`, described in `docs/grading.md`) plays each
 one through the real engine the way a learner would and prints a truth table:
 

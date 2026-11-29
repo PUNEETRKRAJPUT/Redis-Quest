@@ -259,7 +259,7 @@ function homePage(stats, chapters) {
     </section>
 
     <section>
-      <h2>The eight chapters</h2>
+      <h2>The nine chapters</h2>
       <div class="scroll">
       <table>
         <thead><tr><th>Chapter</th><th>Title</th><th>Levels</th><th>It opens with</th></tr></thead>

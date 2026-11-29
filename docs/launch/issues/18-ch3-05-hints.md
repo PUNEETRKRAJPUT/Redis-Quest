@@ -3,7 +3,7 @@ title: "Write hints for the one level that has none"
 labels: good first issue, levels
 ---
 
-**What.** 95 of the 96 levels have a `hints` list; `ch3-05-fail-open-or-fail-closed` has none (checked by loading every level with the game's loader). It is a `decision` level: three places where code must choose between failing open and failing closed when Redis is unreachable. A learner who is stuck has nothing to open.
+**What.** 100 of the 101 levels have a `hints` list; `ch3-05-fail-open-or-fail-closed` has none (checked by loading every level with the game's loader). It is a `decision` level: three places where code must choose between failing open and failing closed when Redis is unreachable. A learner who is stuck has nothing to open.
 
 **Where to look.**
 - `levels/ch3-compete-and-talk/05-fail-open-or-fail-closed.yaml`: the story, the quiz, and the `explanation` fields that already say why each answer is right.

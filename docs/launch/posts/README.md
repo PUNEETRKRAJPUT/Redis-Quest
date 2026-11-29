@@ -20,8 +20,8 @@ Run these from the repository root before posting. If a number differs, change t
 
 | Claim | Check |
 | --- | --- |
-| 8 chapters, 96 levels | `pnpm --silent --filter @quest/shared levels:validate levels` prints `8 chapter(s), 96 level(s)` |
-| 93 levels carry their own solutions, 297 declared, 26 "works, but wrong", the three mock interviews draw | `node scripts/launch/facts.mjs` (prints these counts from the level files) |
+| 9 chapters, 101 levels | `pnpm --silent --filter @quest/shared levels:validate levels` prints `9 chapter(s), 101 level(s)` |
+| 98 levels carry their own solutions, 318 declared, 26 "works, but wrong", the three mock interviews draw | `node scripts/launch/facts.mjs` (prints these counts from the level files) |
 | Real `redis:8`, `postgres:16`, Redis Insight, Caddy | `grep -n "image:" docker-compose.yml` |
 | Apple Silicon, 16 GB, Docker Desktop with 8 GB; Windows, Intel and Linux not supported | `README.md` sections "Who it is for" and "What you need"; `scripts/preflight.sh` |
 | Local only, nothing phones home, MIT | `README.md` "Under the hood" and "Licence"; `LICENSE` |

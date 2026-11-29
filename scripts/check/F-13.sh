@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # F-13 acceptance: show-me panels for streams, time series, Bloom, Search and ACL; the impact log on "What you
 # built". No Docker: ui build, ui vitest (the new tests run), ui lint, prettier on the files F-13 owns,
-# levels:validate clean with 96 levels, every command a panel reads is on the read-only allowlist, and each of the
+# levels:validate clean with 101 levels, every command a panel reads is on the read-only allowlist, and each of the
 # ten level files names the intended component and keys. Bash 3.2 compatible.
 set -u
 cd "$(dirname "$0")/../.." || exit 1
@@ -28,8 +28,8 @@ section "levels:validate over every chapter"
 if O=$(node packages/shared/dist/levels/cli.js levels 2>&1); then
   ok "$O"
   case "$O" in
-    *"8 chapter(s), 96 level(s)"*) ok "8 chapters, 96 levels" ;;
-    *) bad "expected 8 chapters, 96 levels" ;;
+    *"9 chapter(s), 101 level(s)"*) ok "9 chapters, 101 levels" ;;
+    *) bad "expected 9 chapters, 101 levels" ;;
   esac
 else printf '%s\n' "$O"; bad "levels:validate levels"; fi
 

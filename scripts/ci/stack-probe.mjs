@@ -187,11 +187,11 @@ async function up() {
   const chapters = await getJson('/api/chapters');
   const list = chapters.json?.chapters ?? [];
   const levels = list.reduce((n, c) => n + (Array.isArray(c.levels) ? c.levels.length : 0), 0);
-  if (chapters.status === 200 && list.length === 8 && levels === 96)
-    ok('GET /api/chapters: 8 chapters, 96 levels');
+  if (chapters.status === 200 && list.length === 9 && levels === 101)
+    ok('GET /api/chapters: 9 chapters, 101 levels');
   else
     bad(
-      `GET /api/chapters: ${chapters.status}, ${list.length} chapters, ${levels} levels (want 8 and 96)`,
+      `GET /api/chapters: ${chapters.status}, ${list.length} chapters, ${levels} levels (want 9 and 101)`,
     );
   note(`first chapter: ${shape(list[0]).slice(0, 700)}`);
   const choices = countWith(list, 'choices');
