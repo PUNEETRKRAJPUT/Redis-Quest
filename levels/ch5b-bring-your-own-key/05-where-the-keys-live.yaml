@@ -46,6 +46,11 @@ teach: |
 task: |
   Answer the five questions in Verify. Each is a decision you will defend to an IT cell, and in an interview.
 
+hints:
+  - "For each option, ask what someone who copies Redis (a backup, a replica, a read login) holds afterwards. A good answer leaves them only envelopes."
+  - "A cache is a promise as well as a speed-up: whatever the app keeps in memory keeps working for as long as the entry lives, revoked or not."
+  - "Redis can rank, range and match only what it can read. Whatever you rank is stored in clear, so ask whether it would be fine on a pen drive."
+
 verify:
   - type: quiz
     question: "Where does Sahyadri's key live?"
