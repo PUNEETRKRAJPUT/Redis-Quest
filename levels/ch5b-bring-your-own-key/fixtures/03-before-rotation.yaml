@@ -1,0 +1,35 @@
+# c-02-k1 retired and c-02-k2 active; six Sahyadri contacts still on k1, two already on k2, one Gomti contact.
+steps:
+  # The vault: one row per key, its owner, and whether it may seal (active), only open (retired) or nothing (revoked).
+  # Every secret is derived from a fixed recipe so each run is the same; a real vault generates random keys.
+  - sql: |
+      CREATE SCHEMA IF NOT EXISTS vault;
+      CREATE TABLE IF NOT EXISTS vault.keys (
+        kid text PRIMARY KEY,
+        owner text NOT NULL,
+        secret text NOT NULL,
+        state text NOT NULL CHECK (state IN ('active', 'retired', 'revoked'))
+      );
+      DELETE FROM vault.keys;
+      INSERT INTO vault.keys (kid, owner, secret, state)
+      SELECT kid, owner, encode(sha256(convert_to('redis-quest vault ' || kid, 'UTF8')), 'base64'), state
+      FROM (VALUES ('app-k1', 'app', 'active'), ('c-02-k1', 'c-02', 'retired'), ('c-02-k2', 'c-02', 'active'), ('c-06-k1', 'c-06', 'active')) AS v (kid, owner, state);
+  # Clear what earlier levels and your own curl calls left under these colleges.
+  - cmd:
+      - EVAL
+      - "local n = 0 for _, pattern in ipairs(ARGV) do local cursor = '0' repeat local page = redis.call('SCAN', cursor, 'MATCH', pattern, 'COUNT', 1000) cursor = page[1] for _, key in ipairs(page[2]) do redis.call('DEL', key) n = n + 1 end until cursor == '0' end return n"
+      - 0
+      - "contact:c-02:*"
+      - "contact:c-06:*"
+  - cmd: [SET, "contact:c-02:u-000009", "v1.c-02-k1.YsDfU22GJGgyBSlg.1cRL7rHsumesNNAtDR-0Ag.PNqnOe9t1PLgn65mtQmHhPLsY4noLbgDlhVbSz7tDAR_coV7ekJiFrAyAHaUNHZx9cR5qNlNIu7e44yBcg"]
+  - cmd: [SET, "contact:c-02:u-000010", "v1.c-02-k1._s5QCc03Th3qDNwS.JiLBFtZfoMxe_cYz-f4q8w.vcEUf8cbNNJCWk-VEq97eLTbnI16j-1g2WHqoAwlLqa1EQFKF7wFLNtaonyDjn-AISzBg3Q95dQVPoHm3IM"]
+  - cmd: [SET, "contact:c-02:u-000023", "v1.c-02-k1.oJcMrzcl01PzCc8V.YBGSTSAeGv21j1cylIAU8w.7jCiXSM_0490GYyAcHpDFDOmZlpm-fU3qjxEZfc7HupuRTyYXjeL_OSqMMdvnZG4Gi3QUtAdwQOHkNLH5wih9e8wQA"]
+  - cmd: [SET, "contact:c-02:u-000024", "v1.c-02-k1.szIsJKdFF4_B5Gmt.o8le-tRMwoztM3haN0U-Aw._u3TyOFT4RudxBVEhNo0A0Is3sL5_qWlYSrv9v7gA7KBtVFfellkCHODse_s2B9fD39szLnfULOw5AKCSeV4bue1ReN5"]
+  - cmd: [SET, "contact:c-02:u-000033", "v1.c-02-k1.dMDTcdyW_9nQoRe5.t9rX0o3B3-utwHi5Tllp3Q.SQY4WEbevDLHoJgs-uNUYJlo8qE2yjtGT4PLwcdgqhpZYlceqVI8OI-_Czn96x-tM625lO5nMIpd8kep2OKezscDXA"]
+  - cmd: [SET, "contact:c-02:u-000039", "v1.c-02-k1.gWpXEY8JeXCDjm8C.zynU9Adoof5a-PJ7y9Gy0Q.dRrzoV5tLZiFjTADITgEEDFcrLRHaJPA76FkCym2_XYfZuw_tWxDt-zKuDvyrSINBhrHjpSnJxDAaF9IpJKf944"]
+  - cmd: [SET, "contact:c-02:u-000070", "v1.c-02-k2._QstlNN0GWd9kg3h.3y7JRhJx4JOfZo_DRm_pzA.fVZxYtvuST-Sy-QtIoNDP4C_07gXwJL20W7iMf9jPPUoQ2saKQZlxpEy_fAkXJi0xUtp8W1dt9Cc20ZZzAFk"]
+  - cmd: [SET, "contact:c-02:u-000078", "v1.c-02-k2.9Az23rN20ezWY13k.TjTOJuKqa-Gb9GuDPQ9Pww.cHm4iEnu0OkPOYyJNp92q00sS2DwyqnZG5SGyVjRz3l0LoGQ_qSU3qm5rlK5ydmlB8jQFt9Pt4DlPcDbQ662sUto"]
+  - cmd: [SET, "contact:c-06:u-000012", "v1.c-06-k1.xqZS3M3InMg1W1LE.JXrmLzw9zRJf4htlDywYPQ.1HD5uq7smNiZFQCmCApUfUGIzGvZUfskyoFhAw2C_4I0KIRhT2asWoEcdb_VXSYgxfLHo-8EtmhNAmku3PhG4hBeMw8"]
+  - cmd: [DEL, "contact:c-02:u-000079"]
+  # The checks read INFO commandstats: count only what your code does from here.
+  - cmd: ["CONFIG", "RESETSTAT"]

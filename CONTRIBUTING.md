@@ -55,7 +55,7 @@ Two rules from the project's own conventions apply to every change:
 - **Never state a Redis fact you did not check.** Anything a level says about Redis must trace to
   [docs/redis-docs-digest.md](docs/redis-docs-digest.md) or the official documentation, or be labelled as a
   simulation or as "measured on this stack".
-- **The campaign does not change by accident.** Eight chapters, 96 levels, their XP and badges. A change that
+- **The campaign does not change by accident.** Nine chapters, 101 levels, their XP and badges. A change that
   moves any of those needs an issue first.
 
 ## How levels are graded (and why it matters for your pull request)

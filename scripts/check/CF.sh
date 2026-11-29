@@ -4,7 +4,7 @@
 # No Docker at all. The pool levels (01 to 03) have no verifiers or solutions of their own: the engine draws one of nine earlier levels
 # at the first start and grades the learner with THAT level's checks, so there is nothing to run for them here, and their drawn levels are
 # proven by the checks of Chapters 2 to 4. What this script proves is the chapter itself:
-#   - the whole levels tree validates with 8 chapters and 96 levels (pools reference earlier chapters, so the tree is validated as one),
+#   - the whole levels tree validates with 9 chapters and 101 levels (since C5b) (pools reference earlier chapters, so the tree is validated as one),
 #     and the finale alone cannot resolve its pools (by design);
 #   - chapter.yaml (order, the 09:00 to 09:30 thread, cast speakers);
 #   - the pools: all nine use cases, in the same order in the three levels, three follow-up questions each, answers that exist, answer
@@ -42,7 +42,7 @@ pnpm --filter @quest/engine build >/dev/null 2>&1 && pass "engine build" || { fa
 step "validate the whole tree (the pools reference Chapters 2 to 4, so the finale is validated together with them)"
 OUT=$(pnpm --silent --filter @quest/shared levels:validate "$LEVELS" 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "$OUT"; else fail "validate (exit $RC)"; echo "$OUT"; fi
-case "$OUT" in *"8 chapter(s), 96 level(s)"*) pass "8 chapters and 96 levels";; *) fail "expected 8 chapters and 96 levels";; esac
+case "$OUT" in *"9 chapter(s), 101 level(s)"*) pass "9 chapters and 101 levels";; *) fail "expected 9 chapters and 101 levels";; esac
 ALONE=$(pnpm --silent --filter @quest/shared levels:validate "$CH" 2>&1); RC=$?
 if [ $RC -ne 0 ]; then pass "the finale alone does not validate, as designed (its pools name levels of earlier chapters)"; else fail "the finale validated alone: its pools should need the earlier chapters ($ALONE)"; fi
 

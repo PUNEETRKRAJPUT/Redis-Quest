@@ -44,7 +44,7 @@ says how to ask).
 - [ ] Description and topics (a short, factual description; no superlatives):
   ```bash
   gh repo edit PUNEETRKRAJPUT/Redis-Quest \
-    --description "A local, story-driven game that teaches Redis to backend engineers: 8 chapters, 96 levels, real Redis, real Postgres, real traffic. Apple Silicon Mac. Not affiliated with Redis." \
+    --description "A local, story-driven game that teaches Redis to backend engineers: 9 chapters, 101 levels, real Redis, real Postgres, real traffic. Apple Silicon Mac. Not affiliated with Redis." \
     --add-topic redis --add-topic learning --add-topic game --add-topic docker-compose --add-topic nodejs --add-topic typescript
   ```
   Check the description's numbers against `node scripts/launch/facts.mjs`. `gh` on this Mac may be logged in to a

@@ -18,7 +18,7 @@ levels are graded is generated from this repository: run `pnpm --filter @quest/s
 
 ## What is inside
 
-- **8 chapters, 96 levels**, from `docker compose up` to a Sentinel failover and a cluster migration, each
+- **9 chapters, 101 levels**, from `docker compose up` to a Sentinel failover and a cluster migration, each
   level a scenario, a brainstorm, a short lesson, a build, a verdict and the reference answer.
 - **Nine real use cases, each met three times**: a guided build inside the story (cache-aside, prefetch
   cache, session store, rate limiter, leaderboard, pub/sub ticker, streams with consumer groups, job queue,
@@ -80,9 +80,9 @@ Then open http://localhost:3000. The first start downloads images and builds the
 minutes. `scripts/start` runs `scripts/preflight.sh` first and tells you in plain words what is missing.
 Redis Insight (the window where you can see your keys) is at http://localhost:5540.
 
-## The eight chapters
+## The nine chapters
 
-There are 96 levels. Each chapter opens with a chat thread that is the incident.
+There are 101 levels. Each chapter opens with a chat thread that is the incident.
 
 | Chapter | Title                  | Levels | The incident                                                                       | What you build                                                                                                                                                         |
 | ------- | ---------------------- | ------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -93,6 +93,7 @@ There are 96 levels. Each chapter opens with a chat thread that is the incident.
 | 4       | Work in the background | 19     | Last over of the chase, forty thousand teams need points per ball, a ball skipped  | A ball-by-ball stream with workers that recover, a job queue, a lock for the last contest slot, username and contest lookups, an ops wall; then three timed interviews |
 | 4b      | On call                | 7      | The pager goes off at 2 am during the semi-final                                   | Diagnose first, fix second: six planted faults and an on-call checklist                                                                                                |
 | 5       | Survive and scale      | 14     | Teja restarted Redis "to fix a warning"; the leaderboard is gone                   | Persistence that fits, a replica, automatic failover, a cluster, locking the door, a production checklist                                                              |
+| 5b      | Bring your own key     | 5      | The rival read a phone number through the open port; the colleges want their keys  | Contacts sealed before they reach Redis, a key per college from its own vault, a rotation with the app live, a college leaving with its data                           |
 | Finale  | The architect          | 7      | Placement season: three rounds, back to back                                       | Three mock interviews drawn for you, a decision gauntlet, a code review, and your story                                                                                |
 
 The level counts above are the number of level files in each chapter's directory under `levels/`.

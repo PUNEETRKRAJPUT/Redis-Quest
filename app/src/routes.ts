@@ -769,4 +769,72 @@ export function registerRoutes(
 
   // Not a slot: how many never-closed clients the faulty lookupTeam baseline holds on THIS instance.
   app.get('/app/oncall/status', async () => ({ leakedClients: oncallLeakedClients(), instance }));
+
+  // ---- Chapter 5b "Bring your own key": contact details, sealed by the learner's code before they reach Redis ------
+  const COLLEGE_ID = /^c-\d{2}$/;
+  const USER_ID = /^u-\d{6}$/;
+  const contactParams = (p: { collegeId: string; userId?: string }): void => {
+    if (!COLLEGE_ID.test(p.collegeId))
+      throw new HttpError(400, 'invalid_college_id', 'college ids look like c-02');
+    if (p.userId !== undefined && !USER_ID.test(p.userId))
+      throw new HttpError(400, 'invalid_user_id', 'user ids look like u-000009');
+  };
+  const countOf = (name: string, n: unknown): number => {
+    if (!intIn(n, 0, Number.MAX_SAFE_INTEGER))
+      throw slots.contractError(name, 'must return a non-negative integer');
+    return n;
+  };
+
+  app.put<{ Params: { collegeId: string; userId: string } }>(
+    '/app/contacts/:collegeId/:userId',
+    async (req) => {
+      contactParams(req.params);
+      const { collegeId, userId } = req.params;
+      const b = isObj(req.body) ? req.body : {};
+      if (!str(b.phone, 64) || !str(b.email, 128))
+        throw new HttpError(400, 'invalid_contact', 'send { "phone": "...", "email": "..." }');
+      const contact = { phone: b.phone, email: b.email };
+      const kid = await slots.call(
+        scopeOf(req),
+        'contacts.saveContact',
+        collegeId,
+        userId,
+        contact,
+      );
+      if (!str(kid, 128))
+        throw slots.contractError(
+          'contacts.saveContact',
+          'must return the key id it sealed with (a non-empty string)',
+        );
+      return { key: `contact:${collegeId}:${userId}`, kid };
+    },
+  );
+
+  app.get<{ Params: { collegeId: string; userId: string } }>(
+    '/app/contacts/:collegeId/:userId',
+    async (req) => {
+      contactParams(req.params);
+      const { collegeId, userId } = req.params;
+      const c = await slots.call(scopeOf(req), 'contacts.readContact', collegeId, userId);
+      if (c === null || c === undefined) throw new HttpError(404, 'contact_not_found');
+      if (!isObj(c) || typeof c.phone !== 'string' || typeof c.email !== 'string')
+        throw slots.contractError(
+          'contacts.readContact',
+          'must return { phone, email } (strings) or null',
+        );
+      return { phone: c.phone, email: c.email };
+    },
+  );
+
+  app.post<{ Params: { collegeId: string } }>('/app/contacts/:collegeId/rotate', async (req) => {
+    contactParams(req.params);
+    const n = await slots.call(scopeOf(req), 'contacts.rotateKeys', req.params.collegeId);
+    return { collegeId: req.params.collegeId, resealed: countOf('contacts.rotateKeys', n) };
+  });
+
+  app.delete<{ Params: { collegeId: string } }>('/app/contacts/:collegeId', async (req) => {
+    contactParams(req.params);
+    const n = await slots.call(scopeOf(req), 'contacts.forgetCollege', req.params.collegeId);
+    return { collegeId: req.params.collegeId, removed: countOf('contacts.forgetCollege', n) };
+  });
 }

@@ -1,0 +1,21 @@
+# Each college's own key; one honest contact, one sealed with Gomti's key under Sahyadri, one copied from another user.
+steps:
+  # The vault: one row per key, its owner, and whether it may seal (active), only open (retired) or nothing (revoked).
+  # Every secret is derived from a fixed recipe so each run is the same; a real vault generates random keys.
+  - sql: |
+      CREATE SCHEMA IF NOT EXISTS vault;
+      CREATE TABLE IF NOT EXISTS vault.keys (
+        kid text PRIMARY KEY,
+        owner text NOT NULL,
+        secret text NOT NULL,
+        state text NOT NULL CHECK (state IN ('active', 'retired', 'revoked'))
+      );
+      DELETE FROM vault.keys;
+      INSERT INTO vault.keys (kid, owner, secret, state)
+      SELECT kid, owner, encode(sha256(convert_to('redis-quest vault ' || kid, 'UTF8')), 'base64'), state
+      FROM (VALUES ('app-k1', 'app', 'active'), ('c-02-k1', 'c-02', 'active'), ('c-06-k1', 'c-06', 'active')) AS v (kid, owner, state);
+  - cmd: [SET, "contact:c-02:u-000023", "v1.c-02-k1.oJcMrzcl01PzCc8V.YBGSTSAeGv21j1cylIAU8w.7jCiXSM_0490GYyAcHpDFDOmZlpm-fU3qjxEZfc7HupuRTyYXjeL_OSqMMdvnZG4Gi3QUtAdwQOHkNLH5wih9e8wQA"]
+  # Sealed with Gomti's key c-06-k1, with this very key name as associated data, and planted under Sahyadri.
+  - cmd: [SET, "contact:c-02:u-000024", "v1.c-06-k1.SM0KjKjRDj3mt1B8.90jLulXcTBVhY5XN-Y3mqw.D2y1eNVL36K9IEhI2i0gKWmUYOzCOo5tDyDkMULfd1A-9gaxEGD2eroPEAVfjmFh7WfEpgX_7BTuto8"]
+  # u-000039's envelope (sealed for contact:c-02:u-000039), copied under u-000033.
+  - cmd: [SET, "contact:c-02:u-000033", "v1.c-02-k1.gWpXEY8JeXCDjm8C.zynU9Adoof5a-PJ7y9Gy0Q.dRrzoV5tLZiFjTADITgEEDFcrLRHaJPA76FkCym2_XYfZuw_tWxDt-zKuDvyrSINBhrHjpSnJxDAaF9IpJKf944"]

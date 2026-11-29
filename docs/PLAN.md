@@ -468,6 +468,19 @@ Modes: **cli** terminal commands · **code** fill the stub in `workspace/` · **
 | 5.13 | Production checklist | decision | The full checklist, every item earned in an earlier level | quiz |
 | 5.14 | Blank rebuild | decision+ops | Given a fresh single node and a budget: choose persistence, replication and failover, justify, configure | redis + quiz |
 
+#### Chapter 5b: Bring your own key (5 levels). Incident: the rival read a phone number through the open port; every college wants its own key
+Added 2026-11-29 (spec `docs/specs/C5b-chapter-5b.md`). A password and ACLs decide who may ask Redis; they do nothing for
+the copies (replica, `dump.rdb` on the fest drive, read logins). The contacts are sealed in the app (AES-256-GCM from
+`node:crypto`, envelope `v1.<kid>.<iv>.<tag>.<ciphertext>`, the key name as associated data) with keys from a vault
+(`vault.keys` in Postgres, reset by `sql` setup steps, E-07). The tenants are the colleges.
+| # | Scenario | Mode | Build | Verify |
+|---|---|---|---|---|
+| 5b.1 | What the rival could read | code | `saveContact` / `readContact` seal and open with the app's key from the vault | behavior (a planted envelope opens, the stored value is an envelope with no plain text, round trip) |
+| 5b.2 | Every college brings its own key | code | the owner is the college; look keys up by owner and kid | behavior (a forged envelope naming another college's key and a copied envelope refuse to open) |
+| 5b.3 | Rotate without downtime | code | `rotateKeys`: `SCAN` + re-seal + `SET ... IFEQ` (8.4+); writes use the active key | behavior (6 moved, the rest byte-for-byte untouched, a second run is 0) + commandstats + quiz (lost update) |
+| 5b.4 | A college leaves | code | the read honours revocation; `forgetCollege`: `SCAN` + `UNLINK` | behavior (revoked refuses, retired opens, 251 removed, other colleges kept) + commandstats + quiz (crypto-shredding) |
+| 5b.5 | Where the keys live | decision | keys with their owners, cache keys in memory briefly, never plain text back in Redis, rank ids not phones, what sealing does not protect | quiz x5 |
+
 #### Finale: The architect (5 levels). Placement season
 | # | Level | What |
 |---|---|---|

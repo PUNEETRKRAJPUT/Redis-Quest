@@ -18,8 +18,8 @@ who run Redis in production to read the lessons and tell me what is wrong.
 
 The setup: you are the backend developer of a fantasy cricket app. Each chapter opens with a chat thread that is the
 incident ("the stats page takes four seconds", "Teja restarted Redis to fix a warning; the leaderboard is gone"), and
-each level is one thing to do about it on a real `redis:8` container with a real Postgres behind it. 96 levels in
-eight chapters. What it covers, as the chapter list in the README has it: keys, hashes, lists, sets, sorted sets,
+each level is one thing to do about it on a real `redis:8` container with a real Postgres behind it. 101 levels in
+nine chapters. What it covers, as the chapter list in the README has it: keys, hashes, lists, sets, sorted sets,
 streams and consumer groups; cache-aside with invalidation and stampede protection; sessions; fixed-window, token
 bucket and sliding-window rate limiting; leaderboards; pub/sub and why it forgets; job queues with reclaim; locks and
 their limits; six on-call scenarios (a `KEYS` cron, a big hash, a Lua loop that freezes the server, a client per

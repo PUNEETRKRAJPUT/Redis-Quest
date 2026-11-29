@@ -1,0 +1,148 @@
+id: ch5b-02-every-college-brings-its-own-key
+chapter: ch5b
+title: "Every college brings its own key"
+mode: code
+
+story: |
+  By lunch the Dean's office has written to all twelve colleges, and two IT cells have already answered. Sahyadri's sent
+  a key with the id `c-02-k1`. Gomti's sent `c-06-k1` and a note: *"Our students' data, our key. If we take it back,
+  you can no longer read them. That is the point."*
+
+  Both keys are in the vault now, each owned by its college. The overnight migration has re-sealed every contact with
+  its own college's key, so from now on a Sahyadri contact is sealed with a Sahyadri key and a Gomti contact with a
+  Gomti key. `app-k1` stays in the vault, but no college's data belongs under it any more.
+
+  Mukul, of course, has a question: *"If I seal a contact with OUR key and SET it under YOUR college, will your app read
+  it? Asking for a friend."* He knows the envelope format; it is in your public repo.
+
+brainstorm:
+  prompt: "Two colleges, two keys. A contact under contact:c-02:* arrives with kid c-06-k1 in its envelope. What should your read do?"
+  options:
+    - id: owner-and-kid
+      label: "Refuse it: ask the vault for a key owned by c-02 with that kid. Gomti's kid is not one, so the envelope never opens"
+      is_reasonable: true
+    - id: trust-the-kid
+      label: "Look the kid up in the vault and open it: the envelope says which key it needs"
+      is_reasonable: false
+    - id: try-every-key
+      label: "Try every key in the vault until one opens it"
+      is_reasonable: false
+    - id: not-redis
+      label: "Not Redis: give each college its own Redis instance, so their data can never mix"
+      is_reasonable: true
+
+setup:
+  - sql: |
+      CREATE SCHEMA IF NOT EXISTS vault;
+      CREATE TABLE IF NOT EXISTS vault.keys (
+        kid text PRIMARY KEY,
+        owner text NOT NULL,
+        secret text NOT NULL,
+        state text NOT NULL CHECK (state IN ('active', 'retired', 'revoked'))
+      );
+      DELETE FROM vault.keys;
+      INSERT INTO vault.keys (kid, owner, secret, state)
+      SELECT kid, owner, encode(sha256(convert_to('redis-quest vault ' || kid, 'UTF8')), 'base64'), state
+      FROM (VALUES ('app-k1', 'app', 'active'), ('c-02-k1', 'c-02', 'active'), ('c-06-k1', 'c-06', 'active')) AS v (kid, owner, state);
+
+teach: |
+  **Bring your own key** (BYOK) means the customer, here a college, holds the key to its own data. The app may use it;
+  the college may take it back. Real key services do this with a key per customer and an audit trail of every use. The
+  vault table plays that part: each key has an `owner`, and you only ever ask for keys owned by the college whose data
+  you are touching.
+
+  Two rules make the difference between "each college has a key" and "each college's data is safe from the others":
+
+  1. **Look keys up by owner and kid, never by kid alone.** The kid in an envelope is plain text that anyone who can
+     write to Redis can write. If your read says "give me whatever key this envelope names", Mukul seals a fake contact
+     with Gomti's key, puts `c-06-k1` in the envelope, stores it under a Sahyadri user, and your app opens it as genuine
+     Sahyadri data. Asked as `owner = 'c-02' AND kid = 'c-06-k1'`, the vault has nothing to give.
+  2. **The key name stays the associated data.** It is what stops a valid Sahyadri envelope from being copied from one
+     student's key to another's: sealed for `contact:c-02:u-000039`, it will not open as `contact:c-02:u-000033`.
+
+  Both rules fail closed: when something does not match, the read throws, and the route answers an error instead of
+  someone else's phone number. Nothing about Redis changes here. The keyspace stays `contact:<college>:<user>`, one
+  string per contact, and the college id in the key name is now also the owner you ask the vault for.
+
+task: |
+  The vault now holds `app-k1` (owner `app`), `c-02-k1` (owner `c-02`) and `c-06-k1` (owner `c-06`).
+
+  Change both of your files so that the owner is the college:
+
+  - `saveContact(deps, collegeId, userId, contact)` seals with the active key of owner `collegeId` and returns its kid.
+  - `readContact(deps, collegeId, userId)` asks the vault for the envelope's kid **with owner `collegeId`**, and throws
+    when the vault has no such key or the envelope does not open.
+
+  Verify plants three contacts under Sahyadri: an honest one sealed with `c-02-k1`; Mukul's, sealed with Gomti's key and
+  naming `c-06-k1`; and a genuine Sahyadri envelope copied across from another student. Your read must open the first and
+  refuse the other two. Then it saves one contact for each college and reads both back.
+
+hints:
+  - "The owner is the collegeId argument: db.query(\"SELECT kid, secret FROM vault.keys WHERE owner = $1 AND state = 'active'\", [collegeId])."
+  - "For the read, both values go in: db.query(\"SELECT secret FROM vault.keys WHERE owner = $1 AND kid = $2 AND state <> 'revoked'\", [collegeId, kid]). No row means: throw, do not fall back to anything."
+  - "If your read opens Mukul's contact, it asked for the kid without the owner, or it opened with the key name of the envelope's choosing. The associated data is always the key you read: contact:<collegeId>:<userId>."
+
+verify:
+  - type: behavior
+    slot: contacts.readContact
+    fixtures: fixtures/02-planted.yaml
+    assertions:
+      - call: { args: ["c-02", "u-000023"] }
+        expect: { phone: "+91 90000 00023", email: "baljinder.desai80@sit.example" }
+        message: "contact:c-02:u-000023 was sealed with c-02-k1, Sahyadri's own key. readContact should open it."
+      - call: { args: ["c-02", "u-000024"] }
+        expectError: true
+        message: "contact:c-02:u-000024 names c-06-k1, Gomti's key, and your readContact opened it as a Sahyadri contact. Ask the vault for owner = the college AND kid = the envelope's kid; Gomti's key is not Sahyadri's, so it must throw."
+      - call: { args: ["c-02", "u-000033"] }
+        expectError: true
+        message: "contact:c-02:u-000033 holds an envelope sealed for contact:c-02:u-000039, copied across. Opened with its own key name as the associated data it cannot authenticate, so readContact must throw."
+  - type: behavior
+    slot: contacts.saveContact
+    fixtures: fixtures/02-clean.yaml
+    assertions:
+      - call: { args: ["c-06", "u-000011", { phone: "+91 90000 00011", email: "varun.gurung11@gce.example" }] }
+        expect: "c-06-k1"
+        message: "A Gomti contact should be sealed with Gomti's active key, c-06-k1, and saveContact should return that kid."
+        sideEffect:
+          - cmd: [GET, "contact:c-06:u-000011"]
+            matches: '^v1\.c-06-k1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$'
+            message: "contact:c-06:u-000011 should hold an envelope sealed with c-06-k1."
+      - call: { args: ["c-02", "u-000039", { phone: "+91 90000 00039", email: "bhavesh.lepcha7@sit.example" }] }
+        expect: "c-02-k1"
+        message: "A Sahyadri contact should be sealed with Sahyadri's active key, c-02-k1."
+        sideEffect:
+          - cmd: [GET, "contact:c-02:u-000039"]
+            matches: '^v1\.c-02-k1\.'
+            message: "contact:c-02:u-000039 should hold an envelope sealed with c-02-k1."
+  - type: behavior
+    slot: contacts.readContact
+    fixtures: fixtures/keep.yaml
+    assertions:
+      - call: { args: ["c-06", "u-000011"] }
+        expect: { phone: "+91 90000 00011", email: "varun.gurung11@gce.example" }
+        message: "Reading back the Gomti contact your saveContact sealed should give the same { phone, email }."
+      - call: { args: ["c-02", "u-000039"] }
+        expect: { phone: "+91 90000 00039", email: "bhavesh.lepcha7@sit.example" }
+        message: "Reading back the Sahyadri contact your saveContact sealed should give the same { phone, email }."
+
+show_me:
+  component: kv_card
+  keys: ["contact:c-02:u-000024"]
+  title: "Mukul's envelope: it names Gomti's key"
+docs:
+  - https://redis.io/docs/latest/develop/data-types/strings/
+  - https://redis.io/docs/latest/develop/using-commands/keyspace/
+
+reward:
+  xp: 70
+  badge: "Their key, their data"
+
+solutions:
+  reference: solutions/02-reference.js
+  wrong:
+    - path: solutions/02-wrong-app-key.js
+      expect: wrong
+      because: "Level one's code: every contact is still sealed with app-k1, so a college that takes its key back takes nothing back. It also cannot open a contact sealed with the college's own key."
+    - path: solutions/02-wrong-kid-only.js
+      expect: wrong
+      because: "It asks the vault for the envelope's kid without the owner. Mukul's contact names c-06-k1, the vault hands Gomti's key over, and a forged contact is served as Sahyadri data."

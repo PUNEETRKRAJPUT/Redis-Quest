@@ -10,10 +10,14 @@ describe('slot registry', () => {
     expect(validateRegistry(SLOTS)).toEqual([]);
   });
 
-  test('declares every slot (Milestone 1 to Chapter 4b)', () => {
+  test('declares every slot (Milestone 1 to Chapter 5b)', () => {
     expect(SLOTS.map((s) => s.name).sort()).toEqual([
       'cache.getPlayerStats',
       'cache.invalidatePlayerStats',
+      'contacts.forgetCollege',
+      'contacts.readContact',
+      'contacts.rotateKeys',
+      'contacts.saveContact',
       'contest.claimLastSlot',
       'contest.join',
       'jobs.claim',

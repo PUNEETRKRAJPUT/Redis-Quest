@@ -1,0 +1,166 @@
+id: ch5b-04-a-college-leaves
+chapter: ch5b
+title: "A college leaves"
+mode: code
+
+story: |
+  It was always going to be Gomti. Mukul has talked his student council into building their own fest app ("same idea,
+  better caching", he writes), and their IT cell has sent you one line: *"We have revoked c-06-k1. Please confirm our
+  students' data is gone."*
+
+  The Dean forwards it with a question of his own: *"Gone from where, exactly? Redis, yes. And the replica? And the
+  backups on the fest drive, which Harjeet copies to his pen drive every Sunday?"*
+
+  You cannot walk into Harry Bhaiya's hostel room and wipe a pen drive. With every Gomti contact sealed under a key that
+  no longer exists, you do not have to.
+
+brainstorm:
+  prompt: "Gomti has revoked its key. Copies of its students' contacts are in Redis, on the replica and in a month of backups, some on drives you do not control. What is left to do?"
+  options:
+    - id: shredded-then-clean
+      label: "Every copy is unreadable already, because the only key is gone. Make sure the app refuses Gomti contacts, then remove the noise from Redis with SCAN, a page at a time"
+      is_reasonable: true
+    - id: chase-every-copy
+      label: "Nothing is safe until every backup and every drive has been found and wiped by hand"
+      is_reasonable: false
+    - id: flushall
+      label: "FLUSHALL and reload everyone else's data from Postgres"
+      is_reasonable: false
+    - id: not-redis
+      label: "Not Redis: delete the college's rows in Postgres and let the cached contacts expire on their own"
+      is_reasonable: true
+
+setup:
+  - sql: |
+      CREATE SCHEMA IF NOT EXISTS vault;
+      CREATE TABLE IF NOT EXISTS vault.keys (
+        kid text PRIMARY KEY,
+        owner text NOT NULL,
+        secret text NOT NULL,
+        state text NOT NULL CHECK (state IN ('active', 'retired', 'revoked'))
+      );
+      DELETE FROM vault.keys;
+      INSERT INTO vault.keys (kid, owner, secret, state)
+      SELECT kid, owner, encode(sha256(convert_to('redis-quest vault ' || kid, 'UTF8')), 'base64'), state
+      FROM (VALUES ('app-k1', 'app', 'active'), ('c-02-k1', 'c-02', 'retired'), ('c-02-k2', 'c-02', 'active'), ('c-06-k1', 'c-06', 'revoked')) AS v (kid, owner, state);
+
+teach: |
+  **Crypto-shredding.** When data is sealed and its key is destroyed, every copy of the data becomes noise at the same
+  moment: the Redis value, the replica's copy, the RDB snapshot from last Sunday, the pen drive. You do not have to find
+  the copies, which is just as well, because you never can. You destroy the one thing that turns them back into phone
+  numbers. That is the real reason each college holds its own key: leaving is one action, theirs, and it is complete.
+
+  For that to be true, two things must hold in your code:
+
+  - **The app respects the vault's answer.** Your read asks for `state <> 'revoked'`, so once Gomti revokes c-06-k1 the
+    vault has nothing to give, and every Gomti contact fails to open. A copy of a key kept "for speed", in Redis, in a
+    file or in a variable that lives for ever, would quietly undo the revocation. The next level looks at caching keys
+    the right way.
+  - **Nobody kept the plain text.** A Gomti phone number cached in clear anywhere (a log line, a second Redis key, a
+    search index) is not shredded by anything.
+
+  **Then clean up.** The envelopes are noise now, but they still take memory and still show up in every `SCAN` of the
+  keyspace. Remove them the way the on-call chapter taught: `SCAN 0 MATCH contact:c-06:* COUNT 100`, `UNLINK` each page
+  (it takes the keys out of the keyspace at once and leaves the freeing of the memory for later; `DEL` is fine too for
+  small strings like these), and repeat until the cursor is `0`. Never `KEYS`, and certainly not `FLUSHALL`: eleven
+  other colleges are still using the app.
+
+task: |
+  The vault: `c-06-k1` **revoked**; `c-02-k1` retired and `c-02-k2` active for Sahyadri.
+
+  **Step 1, refuse.** Check that your `readContact` throws for a Gomti contact now. If it asks the vault for
+  `state <> 'revoked'`, it already does. A retired Sahyadri key must still open.
+
+  **Step 2, clean up.** Fill in `forgetCollege(deps, collegeId)` in `workspace/ch5b/contact-forget.js`: walk
+  `contact:<collegeId>:*` with `SCAN` (`MATCH`, `COUNT 100`), remove each page with `UNLINK` (or `DEL`), and return how
+  many keys you removed. Only that college's keys; never `KEYS`.
+
+  Verify plants 251 Gomti contacts and two Sahyadri ones (one still on the retired key). It reads three of them, runs
+  `forgetCollege("c-06")` and expects `251` with every Sahyadri contact still there, runs it again and expects `0`, and
+  checks `INFO commandstats` for `scan` and no `keys`. In the app: `curl -X DELETE localhost:3000/app/contacts/c-06`.
+
+hints:
+  - "The SCAN loop is the one from the rotation; this time each page's keys go straight to await redis.unlink(page.keys) when the page is not empty, and you add page.keys.length to the total."
+  - "COUNT is a hint for how much of the keyspace to look at per call, not a promise of how many keys come back: some pages are empty. Stop only when the cursor is '0'."
+  - "If the Gomti contact still opens, look at your read's vault query: without state <> 'revoked' a revoked key is just another key."
+
+verify:
+  - type: behavior
+    slot: contacts.readContact
+    fixtures: fixtures/04-gomti-left.yaml
+    assertions:
+      - call: { args: ["c-06", "u-000008"] }
+        expectError: true
+        message: "Gomti has revoked c-06-k1, and your readContact opened contact:c-06:u-000008 anyway. Ask the vault for state <> 'revoked': a revoked key must open nothing."
+      - call: { args: ["c-02", "u-000009"] }
+        expect: { phone: "+91 90000 00009", email: "gul.gowda43@sit.example" }
+        message: "contact:c-02:u-000009 is sealed with Sahyadri's active c-02-k2. Gomti leaving must not stop it opening."
+      - call: { args: ["c-02", "u-000010"] }
+        expect: { phone: "+91 90000 00010", email: "tariq.bhat75@sit.example" }
+        message: "contact:c-02:u-000010 is still on c-02-k1, which is retired, not revoked: it must still open."
+  - type: behavior
+    slot: contacts.forgetCollege
+    fixtures: fixtures/keep.yaml
+    assertions:
+      - call: { args: ["c-06"] }
+        expect: 251
+        message: "There are 251 Gomti contacts: u-000008 and u-900001 to u-900250. forgetCollege should remove all of them and return 251."
+        sideEffect:
+          - cmd: [EXISTS, "contact:c-06:u-000008"]
+            equals: 0
+            message: "contact:c-06:u-000008 is still there."
+          - cmd: [EXISTS, "contact:c-06:u-900125"]
+            equals: 0
+            message: "contact:c-06:u-900125 is still there: walk SCAN until the cursor comes back as 0."
+          - cmd: [EXISTS, "contact:c-02:u-000009", "contact:c-02:u-000010"]
+            equals: 2
+            message: "A Sahyadri contact is gone. forgetCollege must MATCH only contact:<collegeId>:*."
+      - call: { args: ["c-06"] }
+        expect: 0
+        message: "Nothing is left under contact:c-06:*. A second run should remove nothing and return 0."
+  - type: redis
+    checks:
+      - cmd: [INFO, commandstats]
+        notContains: cmdstat_keys
+        message: "INFO commandstats shows the keys command. Find the college's contacts with SCAN, a page at a time; never KEYS."
+      - cmd: [INFO, commandstats]
+        matches: "cmdstat_scan:calls=[1-9]"
+        message: "INFO commandstats shows no scan call. forgetCollege should walk contact:<collegeId>:* with SCAN."
+  - type: quiz
+    question: "Last Sunday's dump.rdb is on Harjeet's pen drive, with every Gomti contact in it. Gomti has revoked and destroyed c-06-k1. What can someone holding that pen drive read about Gomti's students?"
+    options:
+      - id: nothing
+        label: "Their ids in the key names, and nothing else: every phone number and email is sealed under a key that no longer exists"
+      - id: everything
+        label: "Everything: a backup is a copy of Redis, and Redis had the contacts"
+      - id: after-restore
+        label: "Everything, once they restore the file into a Redis of their own"
+      - id: until-expiry
+        label: "Everything, until the keys in the backup reach their TTL"
+    correct: nothing
+    explanation: "The backup holds what Redis held: envelopes. Restoring it into another Redis gives back the same envelopes, and a TTL on a key in a file changes nothing. Without c-06-k1 they open for no one. What stays readable is what was stored in clear: here, the user ids in the key names. That is crypto-shredding, and also a reason to think about what you put in a key name."
+
+show_me:
+  component: kv_card
+  keys: ["contact:c-06:u-000008", "contact:c-02:u-000010"]
+  title: "Gomti's contacts are gone; Sahyadri's stay"
+docs:
+  - https://redis.io/docs/latest/develop/using-commands/keyspace/
+  - https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/
+
+reward:
+  xp: 70
+  badge: "Shredded with one key"
+
+solutions:
+  reference: solutions/04-reference.js
+  wrong:
+    - path: solutions/04-wrong-ignores-revocation.js
+      expect: wrong
+      because: "The read asks the vault for the kid with no regard to its state, so a revoked key still opens Gomti's contacts. Gomti took its key back and the app kept reading."
+    - path: solutions/04-wrong-keys.js
+      expect: wrong
+      because: "It removes exactly the right 251 keys, found with KEYS: one command over the whole keyspace while eleven other colleges wait. INFO commandstats shows cmdstat_keys."
+    - path: solutions/04-wrong-forgets-everyone.js
+      expect: wrong
+      because: "It walks contact:* instead of contact:c-06:*, and Sahyadri's contacts go with Gomti's. A college leaving takes its own data, nobody else's."

@@ -1,0 +1,34 @@
+id: ch5b
+title: "Bring your own key"
+incident:
+  - from: warden
+    time: "09:10"
+    text: "Good morning. The Dean has received an email from Gomti College's IT cell. Subject: \"Your students' phone numbers\". Please come and explain before eleven."
+  - from: rival-college
+    time: "09:12"
+    text: "Relax, Warden Sir 😇 I took nothing. But last night, before they closed port 6379, one GET gave me a phone number and an email. Our students are in there too, so our IT cell is angry with me AND with them"
+  - from: roommate
+    time: "09:15"
+    text: "bhai he is right. GET contact:c-02:u-000009 gives the number in plain text. and the backup we copy to the fest drive every night has all of them"
+  - from: senior
+    time: "09:20"
+    text: "Just put a password on it na. We did that yesterday only"
+  - from: you
+    time: "09:24"
+    text: "the password stops strangers at the door. it does nothing for the copies: the backup on the drive, the replica, anyone with a read login. the numbers have to be sealed before they reach Redis, with a key Redis never sees"
+    choices:
+      - "the password stops strangers at the door. it does nothing for the copies: the backup on the drive, the replica, anyone with a read login. the numbers have to be sealed before they reach Redis, with a key Redis never sees"
+      - "password sirf darwaze pe rokta hai. copies ka kya? drive wala backup, replica, jiske paas bhi read login hai. numbers Redis tak pahunchne se pehle hi seal karne honge, aisi key se jo Redis ne kabhi dekhi hi na ho"
+      - "password se bahar wale rukte hain, copies nahi. backup, replica, read login, sab mein number saaf dikhta hai. Redis mein jaane se pehle hi lock karna padega, aur chaabi Redis ke paas nahi rahegi"
+  - from: warden
+    time: "09:31"
+    text: "The Dean agrees, and adds two things. Every college's IT cell will give you its own key for its own students. And if a college ever leaves the app, its students' data leaves with it. The same day."
+  - from: rival-college
+    time: "09:33"
+    text: "Our key is coming to you this afternoon. Try not to leave it in the canteen 😏"
+levels:
+  - ch5b-01-what-the-rival-could-read
+  - ch5b-02-every-college-brings-its-own-key
+  - ch5b-03-rotate-without-downtime
+  - ch5b-04-a-college-leaves
+  - ch5b-05-where-the-keys-live

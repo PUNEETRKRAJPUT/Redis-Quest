@@ -1,0 +1,182 @@
+id: ch5b-03-rotate-without-downtime
+chapter: ch5b
+title: "Rotate without downtime"
+mode: code
+min_redis_version: "8.4"
+
+story: |
+  Sahyadri's IT cell calls at nine in the morning, sounding tired. A laptop with the key file on it spent the night on a
+  canteen table. Nobody thinks anyone copied it. Nobody can prove nobody did.
+
+  So they have done what you do: issued a new key, `c-02-k2`, and marked `c-02-k1` **retired**. A retired key may still
+  open what it sealed and must never seal anything again. *"Have every Sahyadri contact on k2 by tonight, and the app does
+  not go down. It is fest week."*
+
+  Teja suggests stopping the app for ten minutes and re-saving everything. The app is serving the fest schedule to the
+  whole campus, and students are updating their phone numbers while you talk.
+
+brainstorm:
+  prompt: "Thousands of Sahyadri contacts are sealed with c-02-k1, and the app must keep serving and saving while you move them to c-02-k2. How?"
+  options:
+    - id: sweep-with-cas
+      label: "New writes use k2 at once and reads go by the envelope's kid; a sweep walks contact:c-02:* with SCAN and re-seals what is still on k1, writing back only if nobody changed it meanwhile"
+      is_reasonable: true
+    - id: stop-the-world
+      label: "Stop the app, re-seal everything, start it again: ten minutes of downtime is fine"
+      is_reasonable: false
+    - id: keys-then-set
+      label: "KEYS contact:c-02:* to get the list in one go, then SET each one with the new envelope"
+      is_reasonable: false
+    - id: not-redis
+      label: "Not Redis: drop the cached contacts and let them refill from Postgres, sealed with k2"
+      is_reasonable: true
+
+setup:
+  - sql: |
+      CREATE SCHEMA IF NOT EXISTS vault;
+      CREATE TABLE IF NOT EXISTS vault.keys (
+        kid text PRIMARY KEY,
+        owner text NOT NULL,
+        secret text NOT NULL,
+        state text NOT NULL CHECK (state IN ('active', 'retired', 'revoked'))
+      );
+      DELETE FROM vault.keys;
+      INSERT INTO vault.keys (kid, owner, secret, state)
+      SELECT kid, owner, encode(sha256(convert_to('redis-quest vault ' || kid, 'UTF8')), 'base64'), state
+      FROM (VALUES ('app-k1', 'app', 'active'), ('c-02-k1', 'c-02', 'retired'), ('c-02-k2', 'c-02', 'active'), ('c-06-k1', 'c-06', 'active')) AS v (kid, owner, state);
+
+teach: |
+  Rotation without downtime is three moves, and you have already made two of them:
+
+  1. **Writes use the active key.** Your `saveContact` asks the vault for `state = 'active'`, so from the moment k2 is
+     active every new contact is sealed with k2.
+  2. **Reads go by the envelope's kid.** Your `readContact` opens a k1 envelope with k1 and a k2 envelope with k2, so the
+     two can live side by side for as long as it takes. A retired key is still in the vault; only `revoked` is refused.
+  3. **A sweep re-seals what is left.** Walk `contact:c-02:*` with `SCAN`, a page at a time, never `KEYS` (the on-call
+     chapter showed what one `KEYS` over a big keyspace does to everyone else). For each envelope whose kid is not the
+     active one: open it with its own key, seal it again with the active key, write it back.
+
+  **The trap is the write-back.** Between your `GET` and your `SET`, the student may save a new phone number. A plain
+  `SET` would put the old number back, sealed beautifully with k2. You need *compare and set*: write only if the value
+  is still the one you read.
+
+  - **Redis 8.4 and later:** `SET key new IFEQ old`. The docs list it with `DELEX` as the new compare-and-set and
+    compare-and-delete for strings, "much simpler and faster" than `WATCH` for a single key. Measured on this stack
+    (Redis 8.10.3): it answers `OK` when the value matched, and nil when it did not or the key is gone, and in both of
+    those cases it writes nothing. From node-redis, send it as is:
+    `await redis.sendCommand(['SET', key, next, 'IFEQ', envelope])`.
+  - **Before 8.4:** `WATCH key`, `GET`, then `MULTI` / `SET` / `EXEC`, which fails if the key changed. The node-redis docs
+    warn that WATCH is tracked per connection, so a server that shares one connection between requests needs a client
+    pool for it. Or a Lua script that compares and sets in one step, the same shape as the lock-release script from
+    "The last slot in the contest" in chapter four.
+
+  If the compare fails, someone saved a new value, and a new value is already sealed with the active key: skip it.
+  `SCAN` may hand you a key twice; the second time it is already on k2 and you skip it too. So the sweep is safe to run
+  again, and the second run should do nothing.
+
+task: |
+  The vault: `c-02-k1` retired, `c-02-k2` active, `c-06-k1` active for Gomti.
+
+  Fill in `rotateKeys(deps, collegeId)` in `workspace/ch5b/contact-rotate.js`. Walk `contact:<collegeId>:*` with `SCAN`
+  (`MATCH`, `COUNT 100`). For every envelope whose kid is not the college's active kid, open it with its own key (owner
+  `collegeId`), seal it with the active key, and write it back with `SET ... IFEQ <the envelope you read>`. Count the
+  writes that answered `OK` and return the count. Skip anything else, and never call `KEYS`.
+
+  Verify plants six Sahyadri contacts on k1, two already on k2 and one Gomti contact. It runs `rotateKeys("c-02")` and
+  expects `6`, with the two k2 envelopes and the Gomti one byte-for-byte untouched, then runs it again and expects `0`.
+  It reads contacts back, saves one new contact (it must come back sealed with `c-02-k2`), and checks `INFO
+  commandstats` for `scan` and no `keys`. In the app: `curl -X POST localhost:3000/app/contacts/c-02/rotate`.
+
+hints:
+  - "The SCAN loop from the on-call chapter: let cursor = '0'; do { const page = await redis.scan(cursor, { MATCH: `contact:${collegeId}:*`, COUNT: 100 }); cursor = String(page.cursor); for (const key of page.keys) { ... } } while (cursor !== '0');"
+  - "Ask the vault once for the active key before the loop, and remember the secrets of old kids in a Map as you meet them: a thousand contacts on k1 need one vault query for k1, not a thousand."
+  - "redis.sendCommand(['SET', key, next, 'IFEQ', envelope]) resolves to 'OK' when it wrote and to null when the value had changed. Count only the 'OK's."
+
+verify:
+  - type: behavior
+    slot: contacts.rotateKeys
+    fixtures: fixtures/03-before-rotation.yaml
+    assertions:
+      - call: { args: ["c-02"] }
+        expect: 6
+        message: "Six Sahyadri contacts are on the retired c-02-k1. rotateKeys should re-seal exactly those six and return 6."
+        sideEffect:
+          - cmd: [GET, "contact:c-02:u-000009"]
+            matches: '^v1\.c-02-k2\.'
+            message: "contact:c-02:u-000009 is still not sealed with c-02-k2."
+          - cmd: [GET, "contact:c-02:u-000039"]
+            matches: '^v1\.c-02-k2\.'
+            message: "contact:c-02:u-000039 is still not sealed with c-02-k2."
+          - cmd: [GET, "contact:c-02:u-000070"]
+            equals: "v1.c-02-k2._QstlNN0GWd9kg3h.3y7JRhJx4JOfZo_DRm_pzA.fVZxYtvuST-Sy-QtIoNDP4C_07gXwJL20W7iMf9jPPUoQ2saKQZlxpEy_fAkXJi0xUtp8W1dt9Cc20ZZzAFk"
+            message: "contact:c-02:u-000070 was already on c-02-k2 and changed anyway. Leave envelopes on the active key alone."
+          - cmd: [GET, "contact:c-06:u-000012"]
+            equals: "v1.c-06-k1.xqZS3M3InMg1W1LE.JXrmLzw9zRJf4htlDywYPQ.1HD5uq7smNiZFQCmCApUfUGIzGvZUfskyoFhAw2C_4I0KIRhT2asWoEcdb_VXSYgxfLHo-8EtmhNAmku3PhG4hBeMw8"
+            message: "A Gomti contact changed while rotating Sahyadri. MATCH only contact:<collegeId>:*."
+      - call: { args: ["c-02"] }
+        expect: 0
+        message: "Run again, nothing is left on the retired key: rotateKeys should write nothing and return 0."
+  - type: behavior
+    slot: contacts.readContact
+    fixtures: fixtures/keep.yaml
+    assertions:
+      - call: { args: ["c-02", "u-000009"] }
+        expect: { phone: "+91 90000 00009", email: "gul.gowda43@sit.example" }
+        message: "After the rotation contact:c-02:u-000009 is on c-02-k2, and readContact should still open it to the same contact."
+      - call: { args: ["c-02", "u-000070"] }
+        expect: { phone: "+91 90000 00070", email: "harini.bora21@sit.example" }
+        message: "contact:c-02:u-000070 was on c-02-k2 all along; readContact should open it."
+  - type: behavior
+    slot: contacts.saveContact
+    fixtures: fixtures/keep.yaml
+    assertions:
+      - call: { args: ["c-02", "u-000079", { phone: "+91 90000 00079", email: "naresh.vaswani25@sit.example" }] }
+        expect: "c-02-k2"
+        message: "c-02-k1 is retired: it may open, never seal. A new Sahyadri contact should be sealed with the active c-02-k2 (ask the vault for state = 'active')."
+  - type: redis
+    checks:
+      - cmd: [INFO, commandstats]
+        notContains: cmdstat_keys
+        message: "INFO commandstats shows the keys command. Walk the college's contacts with SCAN, a page at a time; never KEYS."
+      - cmd: [INFO, commandstats]
+        matches: "cmdstat_scan:calls=[1-9]"
+        message: "INFO commandstats shows no scan call. rotateKeys should walk contact:<collegeId>:* with SCAN."
+  - type: quiz
+    question: "Your sweep has read contact:c-02:u-000009 and is about to write it back sealed with c-02-k2. In that moment the student changes their phone number and the app saves the new one. What stops the sweep from writing the old number back?"
+    options:
+      - id: compare-and-set
+        label: "Writing back with SET ... IFEQ <the envelope it read>: the value changed, so Redis writes nothing and the new number stays"
+      - id: it-is-fast
+        label: "Nothing has to: the sweep is fast, and the gap is only a few milliseconds"
+      - id: keys-not-scan
+        label: "Listing the keys with KEYS instead of SCAN, so the sweep sees all of them at once"
+      - id: ttl
+        label: "A TTL on every contact, so a stale one expires by itself"
+    correct: compare-and-set
+    explanation: "A plain SET would overwrite the new number with the old one, re-sealed. SET with IFEQ compares and sets in one command (Redis 8.4 and later), so the write happens only if the value is still the envelope the sweep read. Before 8.4 the same guarantee comes from WATCH, MULTI and EXEC, or a small Lua script. A few milliseconds is plenty of time for a request to land; KEYS changes nothing about it; a TTL does not stop the overwrite."
+
+show_me:
+  component: kv_card
+  keys: ["contact:c-02:u-000009", "contact:c-02:u-000070"]
+  title: "Both on k2 now"
+docs:
+  - https://redis.io/docs/latest/develop/using-commands/keyspace/
+  - https://redis.io/docs/latest/develop/data-types/strings/
+  - https://redis.io/docs/latest/develop/clients/nodejs/
+
+reward:
+  xp: 80
+  badge: "Rotated with the lights on"
+
+solutions:
+  reference: solutions/03-reference.js
+  wrong:
+    - path: solutions/03-wrong-keys.js
+      expect: wrong
+      because: "It moves the right six contacts, and it finds them with KEYS: one command that walks the whole keyspace and holds Redis while it does, which INFO commandstats shows as cmdstat_keys."
+    - path: solutions/03-wrong-reseal-everything.js
+      expect: wrong
+      because: "It re-seals every contact, the ones already on k2 included, so it reports 8, rewrites values that needed nothing, and a second run is never 0. A sweep that cannot tell it is finished never finishes."
+    - path: solutions/03-wrong-seals-with-first-key.js
+      expect: wrong
+      because: "saveContact takes the first key the vault lists for the college, which can be the retired c-02-k1. A key that was on a canteen table goes on sealing new contacts."

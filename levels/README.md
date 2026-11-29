@@ -21,8 +21,9 @@ levels/
 ```
 
 - Chapter directories: `ch0-boot`, `ch1-keyspace`, `ch2-everyone-showed-up`,
-  `ch3-compete-and-talk`, `ch4-background`, `ch4b-on-call`, `ch5-survive`, `finale`. Their chapter
-  ids are the part before the first dash: `ch0` ... `ch5`, `ch4b`, `finale`.
+  `ch3-compete-and-talk`, `ch4-work-in-the-background`, `ch4b-on-call`, `ch5-survive`,
+  `ch5b-bring-your-own-key`, `finale`. Their chapter ids are the part before the first dash: `ch0` ... `ch5`, `ch4b`,
+  `ch5b`, `finale`.
 - Level files are named `NN-slug.yaml`: a two-digit number and a kebab-case slug.
 - **Level id = `<chapter id>-<NN>-<slug>`**, e.g. `ch1-07-hostel-scoreboard` in
   `ch1-keyspace/07-hostel-scoreboard.yaml`. The validator rejects any other id.
@@ -127,7 +128,7 @@ solutions:                             # beat 7, and the CI proof of every verif
 | `verify` | yes | non-empty list of verifiers (below). Empty or absent only on a pool level (`interview.pool`), whose checks come from the drawn level |
 | `reward` | yes | `xp` (positive integer), optional `badge` |
 | `solutions` | yes | see "Solutions". Absent on a pool level (the drawn level has them) |
-| `setup` | no | list of `{ cmd: [...] }`, `{ sql: "..." }` or `{ script: path }` |
+| `setup` | no | list of `{ cmd: [...] }`, `{ sql: "..." }` or `{ script: path }` (see "`sql` steps" below; `script` steps are not run yet) |
 | `scenario` | no | load scenario id for the live pain panel (e.g. `toss-time-100`) |
 | `hints` | no | ordered list of strings |
 | `show_me` | no | `{ component, keys, title? }`, see below; a bare component id is still accepted |
@@ -151,6 +152,15 @@ Show-me components for later chapters. Every command is on the read-only allowli
 | `bf_card` | Bloom filter keys | `BF.INFO`, `BF.CARD` | "no filter yet" |
 | `ft_card` | index names | `FT.INFO`, `FT.SEARCH <index> * LIMIT 0 3 RETURN 0` | "no index yet" |
 | `acl_users` | ignored (use `[]`) | `ACL LIST` | "No ACL users came back." |
+
+**`sql` steps (E-07).** A `setup` list and a behavior `fixtures` file may hold `{ sql: "..." }` steps next to `cmd`
+steps. The engine runs them in the order written, against the game's Postgres (`DATABASE_URL`), as one simple query with
+no parameters, so a single step may hold several statements separated by semicolons (for example
+`CREATE SCHEMA IF NOT EXISTS vault; CREATE TABLE IF NOT EXISTS ...; DELETE FROM ...; INSERT ...;`). Several statements
+in one step run as one transaction. Templates such as `{{player.id}}` are rendered first. Write steps so they can run
+again: a level start and every verification run them afresh. In `setup`, a failing `sql` step stops the setup and fails
+the level start; in `fixtures`, it fails the check with `fixtures step N failed: <message>`. `sql` steps are not allowed
+in community levels. Chapter 5b keeps its key vault (`vault.keys`) this way.
 
 Unknown keys are errors everywhere, including inside verifiers. There is no `unlocks` field:
 `chapter.yaml` order decides what comes next.

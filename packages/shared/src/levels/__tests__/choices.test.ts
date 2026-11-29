@@ -136,8 +136,8 @@ describe('the campaign threads', () => {
     (d) => !d.startsWith('_') && existsSync(join(levels, d, 'chapter.yaml')),
   );
 
-  test('there are eight chapters', () => {
-    expect(chapters).toHaveLength(8);
+  test('there are nine chapters (ch5b since C5b)', () => {
+    expect(chapters).toHaveLength(9);
   });
 
   for (const ch of chapters) {

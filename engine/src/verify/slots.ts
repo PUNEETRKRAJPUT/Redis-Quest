@@ -44,6 +44,10 @@ export const SLOT_FILES: Readonly<Record<string, string>> = {
   'oncall.recomputeBadges': 'ch4b/recompute-badges.js',
   'oncall.lookupTeam': 'ch4b/lookup-team.js',
   'oncall.splitBigKey': 'ch4b/split-big-key.js',
+  'contacts.saveContact': 'ch5b/contact-save.js',
+  'contacts.readContact': 'ch5b/contact-read.js',
+  'contacts.rotateKeys': 'ch5b/contact-rotate.js',
+  'contacts.forgetCollege': 'ch5b/contact-forget.js',
 };
 
 export function slotFile(slot: string): string | undefined {

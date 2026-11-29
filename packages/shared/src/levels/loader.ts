@@ -38,6 +38,7 @@ export const CANONICAL_CHAPTER_DIRS = [
   'ch4-work-in-the-background',
   'ch4b-on-call',
   'ch5-survive',
+  'ch5b-bring-your-own-key',
   'finale',
 ] as const;
 

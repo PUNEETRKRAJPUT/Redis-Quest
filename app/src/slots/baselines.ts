@@ -671,6 +671,52 @@ export async function oncallSplitBigKey(): Promise<{ fields: number; buckets: nu
   return { fields: 0, buckets: 0 };
 }
 
+// ---- Chapter 5b "Bring your own key" ------------------------------------------------------------------------------
+// The incident: every student's phone number and email sit in Redis as plain JSON, so anyone who can read Redis, or a
+// copy of it (the replica, last night's backup on the fest drive), can read them.
+
+const contactKey = (collegeId: string, userId: string): string => `contact:${collegeId}:${userId}`;
+
+/** FAULT: the contact goes into Redis as plain JSON. 'plaintext' stands where a key id belongs. */
+export async function contactsSaveContact(
+  deps: LearnerDeps,
+  collegeId: string,
+  userId: string,
+  contact: { phone: string; email: string },
+): Promise<string> {
+  await deps.redis.set(contactKey(collegeId, userId), JSON.stringify(contact));
+  return 'plaintext';
+}
+
+/** Reads the plain JSON. A sealed value is the learner's work, which only their own readContact can open. */
+export async function contactsReadContact(
+  deps: LearnerDeps,
+  collegeId: string,
+  userId: string,
+): Promise<unknown> {
+  const raw = (await deps.redis.get(contactKey(collegeId, userId))) as string | null;
+  if (raw === null) return null;
+  if (raw.startsWith('v1.'))
+    throw new HttpError(
+      409,
+      'sealed_contact',
+      'this contact is sealed: tick "Run my code in the app" so your readContact opens it',
+    );
+  return JSON.parse(raw) as unknown;
+}
+
+/** Nothing is sealed, so there is nothing to re-seal. */
+export async function contactsRotateKeys(): Promise<number> {
+  return 0;
+}
+
+/** FAULT (the on-call chapter's): KEYS walks the whole keyspace in one command. */
+export async function contactsForgetCollege(deps: LearnerDeps, collegeId: string): Promise<number> {
+  const keys = (await deps.redis.keys(`contact:${collegeId}:*`)) as string[];
+  if (keys.length > 0) await deps.redis.del(keys);
+  return keys.length;
+}
+
 /** Test hook: the in-process baselines keep state; tests reset it. */
 export function resetBaselineState(): void {
   sessions.clear();

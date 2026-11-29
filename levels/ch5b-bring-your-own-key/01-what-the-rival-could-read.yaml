@@ -1,0 +1,195 @@
+id: ch5b-01-what-the-rival-could-read
+chapter: ch5b
+title: "What the rival could read"
+mode: code
+
+story: |
+  Mukul did not break anything. Last night, before you bound Redis to localhost, he ran one `SCAN` and one `GET`, and the
+  reply was a phone number and an email address. He sent the Dean a screenshot to prove it. Gomti's own students are in
+  that keyspace too, which is why his IT cell is angry with both of you.
+
+  The password and the least-privilege users from last night keep strangers out of Redis. They do nothing for the
+  copies. Every night the backup job copies `dump.rdb` to the fest drive, as the persistence level told you to, and
+  that file holds every contact exactly as Redis held it. The replica holds a full copy. Anyone with a read login holds
+  one the moment they type `GET`.
+
+  The contacts come in through `PUT /app/contacts/:collegeId/:userId`. Today the save is one line: `SET
+  contact:<college>:<user>` with the JSON. Teja has already asked whether "we can just base64 it".
+
+brainstorm:
+  prompt: "Redis has a password and least-privilege users now. The phone numbers are still plain JSON in Redis, in the replica and in every backup. What do you change?"
+  options:
+    - id: seal-before-redis
+      label: "Encrypt each contact in the app before it is written, with a key Redis never sees, so only the app can open it"
+      is_reasonable: true
+    - id: base64
+      label: "Base64 the JSON, so nobody can read it at a glance"
+      is_reasonable: false
+    - id: longer-password
+      label: "A longer Redis password and TLS: then nobody can get at the data"
+      is_reasonable: false
+    - id: not-redis
+      label: "Not Redis: keep contact details only in Postgres and never cache them"
+      is_reasonable: true
+
+setup:
+  # The vault: one key, app-k1, owned by the app itself. Every secret is derived from a fixed recipe so each run is the
+  # same; a real vault generates random keys and never shows them to anyone.
+  - sql: |
+      CREATE SCHEMA IF NOT EXISTS vault;
+      CREATE TABLE IF NOT EXISTS vault.keys (
+        kid text PRIMARY KEY,
+        owner text NOT NULL,
+        secret text NOT NULL,
+        state text NOT NULL CHECK (state IN ('active', 'retired', 'revoked'))
+      );
+      DELETE FROM vault.keys;
+      INSERT INTO vault.keys (kid, owner, secret, state)
+      SELECT kid, owner, encode(sha256(convert_to('redis-quest vault ' || kid, 'UTF8')), 'base64'), state
+      FROM (VALUES ('app-k1', 'app', 'active')) AS v (kid, owner, state);
+  # What Mukul saw: three Sahyadri contacts, in plain JSON, the way the app writes them today.
+  - cmd: [SET, "contact:c-02:u-000009", "{\"phone\":\"+91 90000 00009\",\"email\":\"gul.gowda43@sit.example\"}"]
+  - cmd: [SET, "contact:c-02:u-000010", "{\"phone\":\"+91 90000 00010\",\"email\":\"tariq.bhat75@sit.example\"}"]
+  - cmd: [SET, "contact:c-02:u-000023", "{\"phone\":\"+91 90000 00023\",\"email\":\"baljinder.desai80@sit.example\"}"]
+
+teach: |
+  Anything Redis stores, Redis can hand back: to a `GET`, to a replica, into `dump.rdb` and the append-only file. The
+  persistence page describes an RDB file as a compact, single-file, point-in-time snapshot that is safe to copy while
+  Redis runs, and suggests copying one off the machine every day. That is good advice for your data and bad news for
+  anything in it that should stay private. A password and ACL users decide who may *ask* Redis. They cannot change what
+  a copy contains.
+
+  So the private part never reaches Redis in a readable form. The app **seals** it on the way in and **opens** it on the
+  way out, with a key that lives somewhere else. Redis stores an opaque string, and whoever steals a copy steals noise.
+
+  **The cipher.** AES-256-GCM, from Node's built-in `node:crypto`. Never invent your own: use the standard one with a
+  fresh random IV (12 bytes) every time you seal, because reusing an IV with the same key breaks GCM. GCM also writes a
+  16-byte **tag**: opening checks it and throws if the key, the IV, the text or the **associated data** differs by a
+  single byte. The associated data is not secret and not stored; it is something both sides must agree on. Use the Redis
+  key name: then an envelope copied from one user's key to another's refuses to open.
+
+  ```js
+  import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+
+  // text in, envelope out: v1.<kid>.<iv>.<tag>.<ciphertext>, every part base64url (which has no dots)
+  function seal(text, kid, secret, keyName) {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', Buffer.from(secret, 'base64'), iv);
+    cipher.setAAD(Buffer.from(keyName));
+    const body = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return ['v1', kid, iv.toString('base64url'), tag.toString('base64url'), body.toString('base64url')].join('.');
+  }
+
+  // envelope in, text out; throws when the key, the key name or any byte is wrong
+  function open(envelope, secret, keyName) {
+    const [version, , iv, tag, body] = envelope.split('.');
+    if (version !== 'v1') throw new Error(`not an envelope this code knows: ${version}`);
+    const decipher = createDecipheriv('aes-256-gcm', Buffer.from(secret, 'base64'), Buffer.from(iv, 'base64url'));
+    decipher.setAAD(Buffer.from(keyName));
+    decipher.setAuthTag(Buffer.from(tag, 'base64url'));
+    return Buffer.concat([decipher.update(Buffer.from(body, 'base64url')), decipher.final()]).toString('utf8');
+  }
+  ```
+
+  The envelope carries the **key id** (`kid`) in clear. That is what lets you change keys later: whoever opens an
+  envelope reads the kid first, then asks for that key.
+
+  **The vault.** Keys live in a vault, never in Redis and never in the code. Here the vault is a Postgres table,
+  `vault.keys (kid, owner, secret, state)`, standing in for a real key service. Two questions, through the `db` you
+  already have:
+
+  - to seal: `SELECT kid, secret FROM vault.keys WHERE owner = $1 AND state = 'active'`
+  - to open: `SELECT secret FROM vault.keys WHERE owner = $1 AND kid = $2 AND state <> 'revoked'`
+
+  Today there is one key, `app-k1`, owned by `app`. **Base64 is not encryption**: it is a spelling, and anyone can
+  reverse it with one command. If the stored value decodes without a key, it was never sealed.
+
+task: |
+  The game set up the vault with `app-k1` and wrote three Sahyadri contacts the way the app does today.
+
+  **Step 1, see what Mukul saw.** In the terminal: `SCAN 0 MATCH contact:* COUNT 100`, then
+  `GET contact:c-02:u-000009`.
+
+  **Step 2, seal on the way in.** Fill in `saveContact(deps, collegeId, userId, contact)` in
+  `workspace/ch5b/contact-save.js`. Ask the vault for the active key of owner `app`, seal `JSON.stringify(contact)` with
+  the key name `contact:<collegeId>:<userId>` as the associated data, `SET` the envelope under that key name, and return
+  the kid you sealed with.
+
+  **Step 3, open on the way out.** Fill in `readContact(deps, collegeId, userId)` in `workspace/ch5b/contact-read.js`.
+  `GET` the key and return `null` when it is missing. Otherwise take the kid from the envelope, ask the vault for that
+  key (owner `app`), open the envelope with the key name as the associated data, and return the parsed `{ phone, email }`.
+  Paste the two helpers from Teach into both files; no other import is needed.
+
+  Verify plants a contact sealed with `app-k1` and expects your `readContact` to open it, saves a new one through your
+  `saveContact` and checks what landed in Redis, then reads that one back. To see it in the app, tick "Run my code in
+  the app" and run
+  `curl -X PUT localhost:3000/app/contacts/c-02/u-000010 -H 'content-type: application/json' -d '{"phone":"+91 90000 00010","email":"tariq.bhat75@sit.example"}'`,
+  then `GET contact:c-02:u-000010` in the terminal.
+
+hints:
+  - "node-redis: await redis.set(name, envelope), and await redis.get(name), which answers null for a missing key. The vault: const { rows } = await db.query(sql, ['app']); then rows[0].kid and rows[0].secret."
+  - "The kid is the second part of the envelope: envelope.split('.')[1]. Open with the key that kid names, not with whatever key is active today: a contact sealed last month must still open after the active key changes."
+  - "\"Unsupported state or unable to authenticate data\" means the tag check failed: a different key, or a different key name as associated data than when it was sealed. Seal and open must both pass exactly contact:<collegeId>:<userId>."
+
+verify:
+  - type: behavior
+    slot: contacts.readContact
+    fixtures: fixtures/01-planted.yaml
+    assertions:
+      - call: { args: ["c-02", "u-000009"] }
+        expect: { phone: "+91 90000 00009", email: "gul.gowda43@sit.example" }
+        message: "contact:c-02:u-000009 was sealed with app-k1, with its own key name as the associated data. readContact should open it and return { phone, email }."
+      - call: { args: ["c-02", "u-999999"] }
+        expect: null
+        message: "There is no contact:c-02:u-999999. readContact should return null for a contact that does not exist."
+  - type: behavior
+    slot: contacts.saveContact
+    fixtures: fixtures/01-clean.yaml
+    assertions:
+      - call: { args: ["c-02", "u-000010", { phone: "+91 90000 00010", email: "tariq.bhat75@sit.example" }] }
+        expect: "app-k1"
+        message: "saveContact should return the kid it sealed with: app-k1, the one active key in the vault."
+        sideEffect:
+          - cmd: [TYPE, "contact:c-02:u-000010"]
+            equals: string
+            message: "saveContact should store one string, the envelope, under contact:c-02:u-000010."
+          - cmd: [GET, "contact:c-02:u-000010"]
+            notContains: "sit.example"
+            message: "contact:c-02:u-000010 still holds the email address as readable text. Seal the JSON before the SET."
+          - cmd: [GET, "contact:c-02:u-000010"]
+            matches: '^v1\.app-k1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$'
+            message: "The value should be the envelope v1.<kid>.<iv>.<tag>.<ciphertext>: kid app-k1, a 12-byte IV and a 16-byte tag, every part base64url."
+  - type: behavior
+    slot: contacts.readContact
+    fixtures: fixtures/keep.yaml
+    assertions:
+      - call: { args: ["c-02", "u-000010"] }
+        expect: { phone: "+91 90000 00010", email: "tariq.bhat75@sit.example" }
+        message: "Reading back what your saveContact sealed should give the same { phone, email }."
+
+show_me:
+  component: kv_card
+  keys: ["contact:c-02:u-000010"]
+  title: "What a copy of Redis shows now"
+docs:
+  - https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/
+  - https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/
+  - https://redis.io/docs/latest/develop/data-types/strings/
+
+reward:
+  xp: 60
+  badge: "Sealed before Redis"
+
+solutions:
+  reference: solutions/01-reference.js
+  wrong:
+    - path: solutions/01-wrong-plaintext.js
+      expect: wrong
+      because: "The plain JSON is what Mukul read. It round-trips perfectly and protects nothing: every replica and every copy of dump.rdb holds the phone number."
+    - path: solutions/01-wrong-base64.js
+      expect: wrong
+      because: "Base64 is a spelling, not a lock: anyone who copies the value decodes it with one command, no key needed. It also cannot open the contact the migration sealed with app-k1."
+    - path: solutions/01-wrong-key-in-code.js
+      expect: wrong
+      because: "A key written into the code is in git, on every laptop and in every image, and it is not the vault's key: the contact sealed with app-k1 does not open with it."

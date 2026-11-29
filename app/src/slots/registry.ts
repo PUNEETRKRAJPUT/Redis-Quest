@@ -291,4 +291,35 @@ export const SLOTS: readonly SlotDef[] = [
       '{ fields, buckets }: fields moved and buckets written; the hash is split into <key>:<n> and the original is gone',
     baseline: b.oncallSplitBigKey,
   },
+  {
+    name: 'contacts.saveContact',
+    file: 'ch5b/contact-save.js',
+    signature: '(deps, collegeId, userId, contact)',
+    returns:
+      'the key id it sealed with (a non-empty string); contact:<collegeId>:<userId> holds the sealed envelope',
+    baseline: b.contactsSaveContact,
+  },
+  {
+    name: 'contacts.readContact',
+    file: 'ch5b/contact-read.js',
+    signature: '(deps, collegeId, userId)',
+    returns:
+      '{ phone, email } opened from contact:<collegeId>:<userId>, or null when there is none (404); throws when it cannot be opened',
+    baseline: b.contactsReadContact,
+  },
+  {
+    name: 'contacts.rotateKeys',
+    file: 'ch5b/contact-rotate.js',
+    signature: '(deps, collegeId)',
+    returns:
+      "how many of the college's contacts were re-sealed with its active key (a non-negative integer)",
+    baseline: b.contactsRotateKeys,
+  },
+  {
+    name: 'contacts.forgetCollege',
+    file: 'ch5b/contact-forget.js',
+    signature: '(deps, collegeId)',
+    returns: 'how many contact:<collegeId>:* keys were removed (a non-negative integer)',
+    baseline: b.contactsForgetCollege,
+  },
 ];

@@ -99,22 +99,27 @@ for (const lang of ['hinglish', 'english']) {
   ok(!/redis|cache|ttl|expire|memory|database|postgres|server|command|\bbet\b|stake|payout|cash|\bipl\b/i.test(all), `${lang}.json: nothing about Redis, no money words`);
 }
 
-// the eight chapters
+// the campaign's chapters (nine since C5b added ch5b on 2026-11-29)
 const dirs = fs.readdirSync('levels').filter((d) => !d.startsWith('_') && fs.existsSync(`levels/${d}/chapter.yaml`));
-ok(dirs.length === 8, `eight chapters (${dirs.length})`);
+ok(dirs.length === 9, `nine chapters (${dirs.length})`);
 const emoji = (s) => (s.match(/[\u{1F300}-\u{1FAFF}]/gu) || []).length;
 for (const d of dirs) {
   const file = `levels/${d}/chapter.yaml`;
   const raw = fs.readFileSync(file, 'utf8');
   let baseRaw = '';
   try { baseRaw = execFileSync('git', ['show', `${base}:${file}`], { encoding: 'utf8' }); } catch { baseRaw = ''; }
-  ok(baseRaw !== '', `${d}: found at ${base}`);
   const now = yaml.parse(raw);
-  const was = yaml.parse(baseRaw);
-  const strip = (m) => ({ from: m.from, time: m.time, text: m.text });
-  ok(JSON.stringify(now.incident.map(strip)) === JSON.stringify(was.incident.map(strip)), `${d}: same messages, same order, same words as at ${base}`);
-  ok(now.id === was.id && now.title === was.title && JSON.stringify(now.levels) === JSON.stringify(was.levels), `${d}: id, title and level list unchanged`);
-  ok(emoji(raw) === emoji(baseRaw), `${d}: emoji count unchanged (${emoji(raw)})`);
+  // ch5b (C5b) came after the base commit: there is no earlier thread to compare, only the choice rules below.
+  if (d === 'ch5b-bring-your-own-key') {
+    ok(baseRaw === '', `${d}: new since ${base}, so no thread comparison`);
+  } else {
+    ok(baseRaw !== '', `${d}: found at ${base}`);
+    const was = yaml.parse(baseRaw);
+    const strip = (m) => ({ from: m.from, time: m.time, text: m.text });
+    ok(JSON.stringify(now.incident.map(strip)) === JSON.stringify(was.incident.map(strip)), `${d}: same messages, same order, same words as at ${base}`);
+    ok(now.id === was.id && now.title === was.title && JSON.stringify(now.levels) === JSON.stringify(was.levels), `${d}: id, title and level list unchanged`);
+    ok(emoji(raw) === emoji(baseRaw), `${d}: emoji count unchanged (${emoji(raw)})`);
+  }
   const withChoices = now.incident.filter((m) => m.choices);
   ok(withChoices.length >= 1, `${d}: the player has at least one choice (${withChoices.length})`);
   for (const m of withChoices) {

@@ -128,7 +128,7 @@ fi
 
 say "levels:validate: the real tree after the .sh first-line edits"
 if O="$(node "$CLI" levels 2>&1)"; then
-  assert_eq "levels:validate levels" "$O" "levels:validate: OK (8 chapter(s), 96 level(s))"
+  assert_eq "levels:validate levels" "$O" "levels:validate: OK (9 chapter(s), 101 level(s))"
 else printf '%s\n' "$O"; fail "levels:validate levels"; fi
 # The only changes to the ops .sh files are in their first lines (the API= line, or the finale's cd line).
 SHDIFF="$(git diff -U0 HEAD -- 'levels/*/solutions/*.sh' | awk '/^@@/ { split($2, a, ","); sub(/^-/, "", a[1]); if (a[1] + 0 > 8) print "hunk at line " a[1] }')"

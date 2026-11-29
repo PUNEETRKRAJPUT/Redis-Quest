@@ -6,7 +6,7 @@
 #   - TESTING.md and TESTER-MESSAGE.md name v1.0.0-rc2 (and no older tag), the 96 levels, the target switcher;
 #   - each of the nine interview levels has exactly three questions whose correct ids match the Finale's pool entry for the
 #     same rebuild_of, and no question or explanation names a later chapter's level;
-#   - the whole levels tree validates (8 chapters, 96 levels); prettier is clean for the files this task owns.
+#   - the whole levels tree validates (9 chapters, 101 levels since C5b); prettier is clean for the files this task owns.
 set -u
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -48,8 +48,8 @@ ROWS=$(grep -cE '^\| *(Finale|[0-9]b?) *\| ' "$README" | tr -d ' ')
 CHAPTERS=$(ls -d levels/ch*/ levels/finale/ | wc -l | tr -d ' ')
 [ "$ROWS" -eq "$CHAPTERS" ] && pass "README has $ROWS chapter rows for $CHAPTERS chapter directories" || fail "README has $ROWS chapter rows, $CHAPTERS directories"
 grep -q "There are $TOTAL levels" "$README" && pass "README says there are $TOTAL levels (the sum of the files)" || fail "README does not say 'There are $TOTAL levels'"
-grep -qi "eight chapters" "$README" && pass "README says eight chapters" || fail "README does not say eight chapters"
-[ "$CHAPTERS" -eq 8 ] && pass "8 chapter directories" || fail "$CHAPTERS chapter directories, expected 8"
+grep -qi "nine chapters" "$README" && pass "README says nine chapters" || fail "README does not say nine chapters"
+[ "$CHAPTERS" -eq 9 ] && pass "9 chapter directories" || fail "$CHAPTERS chapter directories, expected 9"
 
 step "README: scripts, ports, the plain statements"
 for s in scripts/start scripts/stop scripts/reset scripts/preflight.sh .env.example; do
@@ -70,7 +70,7 @@ for t in "Apple Silicon" "16 GB" "Docker Desktop" "8 GB" "Git" "localhost:3000" 
   grep -qF "$t" "$README" && pass "mentions '$t'" || fail "does not mention '$t'"
 done
 grep -q "^MIT for the game" "$README" && pass "the licence section is unchanged in substance" || fail "licence section missing"
-for h in "What you need" "The eight chapters" "How a level works" "The tools" "Where your work lives" "Stop, reset and start over" "Troubleshooting" "Contributing" "Licence"; do
+for h in "What you need" "The nine chapters" "How a level works" "The tools" "Where your work lives" "Stop, reset and start over" "Troubleshooting" "Contributing" "Licence"; do
   grep -q "^## .*$h" "$README" && pass "section: $h" || fail "no section containing '$h'"
 done
 for l in $(grep -oE '\]\(([a-zA-Z][^):]*)\)' "$README" | sed -E 's/^\]\(//; s/\)$//'); do
@@ -160,7 +160,7 @@ FC=$(echo "$OUT" | grep -c '^FAIL' | tr -d ' ')
 step "the whole levels tree validates"
 OUT=$(pnpm --silent --filter @quest/shared levels:validate levels 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "$OUT"; else fail "levels:validate (exit $RC)"; echo "$OUT"; fi
-case "$OUT" in *"8 chapter(s), 96 level(s)"*) pass "8 chapters and 96 levels";; *) fail "expected 8 chapters and 96 levels";; esac
+case "$OUT" in *"9 chapter(s), 101 level(s)"*) pass "9 chapters and 101 levels";; *) fail "expected 9 chapters and 101 levels";; esac
 
 step "formatting"
 # .prettierignore skips docs, markdown and levels, so `pnpm format:check` does not see these files; check them directly too.

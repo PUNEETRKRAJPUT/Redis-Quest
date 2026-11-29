@@ -1,0 +1,3 @@
+# Nothing to reset: this check reads what the check before it wrote.
+steps:
+  - cmd: ["PING"]

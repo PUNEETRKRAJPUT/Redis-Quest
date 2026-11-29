@@ -1,0 +1,17 @@
+# Each college's own key, and no contacts for the two users this check saves.
+steps:
+  # The vault: one row per key, its owner, and whether it may seal (active), only open (retired) or nothing (revoked).
+  # Every secret is derived from a fixed recipe so each run is the same; a real vault generates random keys.
+  - sql: |
+      CREATE SCHEMA IF NOT EXISTS vault;
+      CREATE TABLE IF NOT EXISTS vault.keys (
+        kid text PRIMARY KEY,
+        owner text NOT NULL,
+        secret text NOT NULL,
+        state text NOT NULL CHECK (state IN ('active', 'retired', 'revoked'))
+      );
+      DELETE FROM vault.keys;
+      INSERT INTO vault.keys (kid, owner, secret, state)
+      SELECT kid, owner, encode(sha256(convert_to('redis-quest vault ' || kid, 'UTF8')), 'base64'), state
+      FROM (VALUES ('app-k1', 'app', 'active'), ('c-02-k1', 'c-02', 'active'), ('c-06-k1', 'c-06', 'active')) AS v (kid, owner, state);
+  - cmd: [DEL, "contact:c-06:u-000011", "contact:c-02:u-000039"]

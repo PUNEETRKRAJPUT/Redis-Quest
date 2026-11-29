@@ -1,0 +1,141 @@
+id: ch5b-05-where-the-keys-live
+chapter: ch5b
+title: "Where the keys live"
+mode: decision
+
+story: |
+  The Dean wants one page for every college's IT cell before they hand over their keys: where the key lives, who can use
+  it, what happens when they take it back. Harry Bhaiya's only note: *"Short. Nobody reads page two."*
+
+  Teja has questions of his own, because he has started reading about all of this at 2 a.m. The vault takes about forty
+  milliseconds to answer, and the contact page is opened thousands of times a minute during the fest. He also has an idea
+  for a "most messaged numbers" leaderboard. You have five decisions to write down.
+
+brainstorm:
+  prompt: "The vault answers in about 40 ms, and the contact page is read thousands of times a minute. Where do the keys live, and what, if anything, do you cache?"
+  options:
+    - id: vault-plus-memory
+      label: "Keys live in each college's vault. The app keeps a key it has fetched in its own memory for a few minutes, never in Redis"
+      is_reasonable: true
+    - id: keys-in-redis
+      label: "Copy every college's key into a Redis hash once: one fast HGET per read"
+      is_reasonable: false
+    - id: cache-opened-contacts
+      label: "Keep the keys in the vault, and cache the opened contacts in Redis for an hour"
+      is_reasonable: false
+    - id: not-redis
+      label: "Not Redis: read contacts from Postgres only, where the college can run its own encryption"
+      is_reasonable: true
+
+teach: |
+  The chapter in five lines, the page the Dean asked for:
+
+  1. **Keys live with their owners.** Each college's key is in its vault, never in Redis next to the data it protects,
+     never in the repo or a committed `.env`. The app asks for it by owner and kid.
+  2. **The app may hold a key briefly.** Forty milliseconds on every read is too slow, so the app keeps a fetched key in
+     its own process memory with a short expiry, a few minutes. That expiry is also the longest a revoked key keeps
+     working, so it is a promise you make to every college: "within five minutes of revoking, we can read nothing".
+  3. **Plain text never goes back into Redis.** Caching the *opened* contact in Redis "for speed" puts the phone number
+     back where Mukul read it. Cache keys (in memory), not secrets (anywhere).
+  4. **What you seal, you cannot query.** Redis cannot sort, range or match on an envelope. Anything you need to rank or
+     search stays in clear, so it must be something that is fine in clear: a user id, never a phone number.
+  5. **Know what sealing does not buy.** It protects every copy: backups, replicas, read logins, a leaked `dump.rdb`. It
+     does not protect the running app, which holds the keys. ACL users still matter: the worker that sends match alerts
+     has no reason to read `contact:*` at all, and `~queue:*` keeps it out.
+
+task: |
+  Answer the five questions in Verify. Each is a decision you will defend to an IT cell, and in an interview.
+
+verify:
+  - type: quiz
+    question: "Where does Sahyadri's key live?"
+    options:
+      - id: in-its-vault
+        label: "In Sahyadri's vault. The app asks for it by owner and kid, and holds it in memory for a few minutes"
+      - id: next-to-the-data
+        label: "In a Redis hash next to the contacts, so a read is one round trip"
+      - id: in-the-repo
+        label: "In a .env file in the repo, so every deploy has it"
+      - id: in-the-browser
+        label: "In the student's browser, so the server never sees it"
+    correct: in-its-vault
+    explanation: "A key next to the data it protects protects nothing: whoever copies Redis copies both. A key in the repo is on every laptop and in every image, for ever. The browser would let any student open any contact. The vault keeps the owner in charge; the app only borrows the key."
+  - type: quiz
+    question: "The vault answers in about 40 ms and the contact page is read thousands of times a minute. What do you cache?"
+    options:
+      - id: key-in-memory
+        label: "The college's key, in the app's own memory, for five minutes"
+      - id: opened-in-redis
+        label: "The opened contact, in Redis, with a one-hour TTL"
+      - id: key-in-redis
+        label: "The college's key, in Redis, so every app instance shares one copy"
+      - id: nothing
+        label: "Nothing: ask the vault on every read"
+    correct: key-in-memory
+    explanation: "An opened contact in Redis is the plain text Mukul read, back again. A key in Redis sits next to the data it seals. Asking the vault on every read is correct and slow, and the vault becomes the thing that falls over in fest week. A key in process memory with a short expiry is fast and leaves the college in control."
+  - type: quiz
+    question: "Gomti revokes c-06-k1 at 10:00. Your app keeps fetched keys in memory for five minutes. Until when can the app still open a Gomti contact?"
+    options:
+      - id: until-1005
+        label: "Until 10:05 at the latest, when the cached copy expires and the vault says no"
+      - id: never-after-1000
+        label: "Not even once after 10:00: the vault refuses at once"
+      - id: until-restart
+        label: "Until the app restarts"
+      - id: until-backups-expire
+        label: "Until the last backup that holds the key expires"
+    correct: until-1005
+    explanation: "The vault refuses from 10:00, but an app that fetched the key at 9:59 holds it until its cache entry expires. That expiry is the promise you make to every college. No backup holds the key, because the key never went into Redis."
+  - type: quiz
+    question: "Teja wants a \"most messaged numbers\" leaderboard: ZINCRBY on a sorted set, with the phone number as the member. What is wrong with it?"
+    options:
+      - id: member-in-clear
+        label: "The member is the phone number in plain text: the leaderboard leaks what the envelopes protect. Rank by user id"
+      - id: sorted-sets-slow
+        label: "Sorted sets are too slow for thousands of updates a minute"
+      - id: nothing-wrong
+        label: "Nothing: the contacts are sealed, so the data is safe"
+      - id: use-a-list
+        label: "It should be a list sorted in the app"
+    correct: member-in-clear
+    explanation: "Redis can only rank what it can read, so whatever you rank is in clear, in every replica and backup. Seal the phone number and rank the user id: the leaderboard still works and leaks nothing private."
+  - type: quiz
+    question: "Mukul asks what sealing contacts does NOT protect against. Which one?"
+    options:
+      - id: running-app
+        label: "Someone with a shell on the app server while it runs: the app holds the keys it uses"
+      - id: backup-copy
+        label: "Last Sunday's dump.rdb on a pen drive"
+      - id: open-replica
+        label: "A replica somebody forgot to put a password on"
+      - id: read-login
+        label: "A read-only Redis login handed to the support team"
+    correct: running-app
+    explanation: "Every copy of Redis holds only envelopes, so backups, replicas and read logins see noise. The app has to open contacts to serve them, so it holds keys while it runs: protecting the app server is still your job, and least-privilege ACLs still matter."
+
+docs:
+  - https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/
+  - https://redis.io/docs/latest/develop/data-types/sorted-sets/
+
+reward:
+  xp: 60
+  badge: "Knows where the keys live"
+
+solutions:
+  reference: [in-its-vault, key-in-memory, until-1005, member-in-clear, running-app]
+  wrong:
+    - option: next-to-the-data
+      expect: wrong
+      because: "Whoever copies Redis copies the key and the envelopes together."
+    - option: opened-in-redis
+      expect: wrong
+      because: "The opened contact in Redis is the plain text the chapter set out to remove."
+    - option: never-after-1000
+      expect: wrong
+      because: "An app that fetched the key before 10:00 keeps it until its cache entry expires."
+    - option: nothing-wrong
+      expect: wrong
+      because: "A sorted set member is stored in clear; the phone number would leak through the leaderboard."
+    - option: backup-copy
+      expect: wrong
+      because: "A backup holds only envelopes; without the key it is noise."

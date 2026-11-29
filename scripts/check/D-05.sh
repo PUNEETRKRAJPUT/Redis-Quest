@@ -44,7 +44,7 @@ if pnpm exec prettier --check ui/src/features/studio ui/src/features/community u
 
 section "the campaign did not change"
 V=$(node packages/shared/dist/levels/cli.js levels 2>&1); echo "$V" | tail -1
-case "$V" in *"OK (8 chapter(s), 96 level(s))"*) ok "levels:validate: 8 chapters, 96 levels" ;; *) bad "campaign totals changed: $(echo "$V" | tail -1)" ;; esac
+case "$V" in *"OK (9 chapter(s), 101 level(s))"*) ok "levels:validate: 9 chapters, 101 levels" ;; *) bad "campaign totals changed: $(echo "$V" | tail -1)" ;; esac
 [ -f levels/community/house/chapter.yaml ] && ok "levels/community/house exists and is not counted above" || bad "no sample pack"
 if node -e '
 import("./packages/shared/dist/index.js").then(async (s) => {

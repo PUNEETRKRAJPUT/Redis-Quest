@@ -41,7 +41,7 @@ grep -q "enabled: true" ui/src/features/yourturn/entry.ts && grep -q "enabled: t
   && ok "both feature entries are on" || bad "a feature entry is still off"
 [ -f CONTRIBUTORS.md ] && ok "CONTRIBUTORS.md exists" || bad "CONTRIBUTORS.md missing"
 n=$(find levels -name chapter.yaml -not -path 'levels/community/*' -not -path 'levels/_examples/*' | wc -l | tr -d ' ')
-[ "$n" = 8 ] && ok "the campaign still has 8 chapters" || bad "campaign chapter count is $n"
+[ "$n" = 9 ] && ok "the campaign has 9 chapters (ch5b since C5b)" || bad "campaign chapter count is $n"
 
 section "setup: redis stopped, engine started against it"
 docker rm -f "$NAME" >/dev/null 2>&1
@@ -100,7 +100,7 @@ if [ "$TAUGHT" -ge 90 ] && [ "$TAUGHT" -le 120 ]; then ok "taught=$TAUGHT is ins
 for c in get set incr zadd xadd; do
   [ "$(json "j.groups.flatMap(g=>g.commands).find(c => c.name === '$c')?.taught" <"$SCRATCH/c1.json")" = true ] && ok "$c is taught" || bad "$c should be taught"
 done
-[ "$(json 'j.levelsRead' <"$SCRATCH/c1.json")" -ge 96 ] && ok "at least the 96 campaign levels were read" || bad "levelsRead below 96"
+[ "$(json 'j.levelsRead' <"$SCRATCH/c1.json")" -ge 101 ] && ok "at least the 101 campaign levels were read" || bad "levelsRead below 101"
 
 section "manual: the screens (not scripted)"
 info "1. open /your-turn on the stack: three steps, the board with untaught first; 'Write a level about this' opens /studio?command=<name> and ticks step 1"
