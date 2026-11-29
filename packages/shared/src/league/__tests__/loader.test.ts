@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
@@ -111,7 +111,11 @@ describe('loadLeague', () => {
     expect(lines.some((l) => l.includes('notes.txt') && l.includes('<github-handle>.redis'))).toBe(
       true,
     );
-    expect(lines.some((l) => l.includes('same GitHub handle'))).toBe(true);
+    // A case-insensitive disk (the default on a Mac) keeps one file for Amy.redis and amy.redis, so there is no
+    // second entry to report there; the rule is only testable where both names exist.
+    const names = await readdir(join(root, 'holes/01-a/entries'));
+    if (names.includes('Amy.redis') && names.includes('amy.redis'))
+      expect(lines.some((l) => l.includes('same GitHub handle'))).toBe(true);
   });
 
   test('a hole directory without hole.yaml, a badly named one, and a missing golf folder are errors', async () => {
