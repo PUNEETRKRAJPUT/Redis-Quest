@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'motion/react';
-import { CloudRain, RefreshCw } from 'lucide-react';
+import { CloudRain, List, RefreshCw } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Button,
@@ -16,6 +16,7 @@ import {
 import { FeatureStrip } from '../features/FeatureStrip';
 import { CapsShelf } from '../map/CapsShelf';
 import { FixtureDetail } from '../map/FixtureDetail';
+import { MatchPicker } from '../map/MatchPicker';
 import { nextMatch, seasonTotals } from '../map/model';
 import { NextMatchCard, SeasonCompleteCard } from '../map/NextMatchCard';
 import { Scoreboard } from '../map/Scoreboard';
@@ -63,6 +64,7 @@ export function ChapterMap() {
   const [picked, setPicked] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const seasonRef = useRef<HTMLElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
 
@@ -140,18 +142,30 @@ export function ChapterMap() {
   const totals = seasonTotals(list);
   const fallback =
     list.find((c) => c.levels.some((l) => l.status !== 'passed')) ?? list[list.length - 1];
-  const selectedId = picked ?? next?.chapter.id ?? fallback?.id ?? null;
+  const selectedId =
+    list.find((c) => c.id === picked)?.id ?? next?.chapter.id ?? fallback?.id ?? null;
+  const behavior = reduced ? 'instant' : 'smooth';
+
+  const locate = () => {
+    const button = seasonRef.current?.querySelector<HTMLButtonElement>(
+      '[data-fixture] button[aria-expanded="true"]',
+    );
+    button?.focus({ preventScroll: true });
+    button?.closest('[data-fixture]')?.scrollIntoView({ behavior, block: 'center' });
+  };
 
   const select = (id: string) => {
     setPicked(id);
     play('tick');
-    // The opened fixture sits under the map: bring it into view if it is below the fold.
-    requestAnimationFrame(() =>
-      detailRef.current?.scrollIntoView({
-        block: 'nearest',
-        behavior: reduced ? 'auto' : 'smooth',
-      }),
-    );
+    // Move focus as well as the viewport. The next Tab should reach the selected match's
+    // controls, even when its map card is several screens away.
+    requestAnimationFrame(() => {
+      const detail = detailRef.current;
+      detail
+        ?.querySelector<HTMLButtonElement>('[role="radio"][aria-checked="true"]')
+        ?.focus({ preventScroll: true });
+      detail?.scrollIntoView({ block: 'start', behavior });
+    });
   };
 
   return (
@@ -189,17 +203,30 @@ export function ChapterMap() {
       </div>
 
       <Rise i={3} className="mt-10">
-        <section aria-labelledby="season-title">
+        <section ref={seasonRef} aria-labelledby="season-title">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
             <div>
-              <h2
-                id="season-title"
-                className="font-display text-2xl font-bold uppercase tracking-[0.02em] text-chalk"
-              >
-                The season
-              </h2>
-              <p className="text-sm text-chalk-dim">
-                Eight match nights on campus. Pick one to see its levels; each ball is one level.
+              <div className="flex flex-wrap items-center gap-x-3">
+                <h2
+                  id="season-title"
+                  className="font-display text-2xl font-bold uppercase tracking-[0.02em] text-chalk"
+                >
+                  The season
+                </h2>
+                {selectedId && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    leading={<List size={14} aria-hidden />}
+                    onClick={() => select(selectedId)}
+                  >
+                    Browse levels
+                  </Button>
+                )}
+              </div>
+              <p className="mt-1 text-sm text-chalk-dim">
+                {list.length} match nights · {totals.total} levels. Pick a match to see its levels.
+                Select an unlocked ball to play.
               </p>
             </div>
             <BallLegend />
@@ -209,7 +236,16 @@ export function ChapterMap() {
       </Rise>
 
       <Rise i={4} className="mt-6">
-        <div ref={detailRef} className="scroll-mt-24">
+        <div ref={detailRef} className="scroll-mt-[calc(var(--hud-h)+1rem)]">
+          {selectedId && (
+            <MatchPicker
+              chapters={list}
+              selectedId={selectedId}
+              currentId={next?.chapter.id}
+              onChange={setPicked}
+              onLocate={locate}
+            />
+          )}
           {list.map((c, i) => (
             <FixtureDetail
               key={c.id}

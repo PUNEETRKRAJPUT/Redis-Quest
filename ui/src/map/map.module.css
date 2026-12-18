@@ -90,3 +90,40 @@
     transform: translateX(60%);
   }
 }
+
+/* The selector uses the shared spring and sound settings. Wrap the hit areas instead of
+   shrinking them on a narrow screen so every match is visible without a horizontal scroll. */
+.matches {
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.matches button {
+  flex: 1 0 auto;
+  min-width: 44px;
+  height: 44px;
+  padding-inline: 0.75rem;
+}
+.matches button[aria-checked='true'] {
+  color: var(--color-flood-400);
+}
+.matches button:active {
+  background-color: var(--color-night-800);
+}
+@media (max-width: 960px) {
+  .matches {
+    order: 1;
+    width: 100%;
+  }
+}
+@media (max-width: 640px) {
+  .matches {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (prefers-contrast: more) {
+  .matches button[aria-checked='true'] {
+    outline: 1px solid currentColor;
+    outline-offset: -1px;
+  }
+}

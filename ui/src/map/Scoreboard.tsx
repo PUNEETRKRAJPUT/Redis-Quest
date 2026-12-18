@@ -15,7 +15,7 @@ function Cell({
   className?: string;
 }) {
   return (
-    <div className={clsx('flex min-w-0 flex-col justify-center px-5 py-3', className)}>
+    <div className={clsx('flex min-w-0 flex-col justify-center px-3 py-3 sm:px-5', className)}>
       <div className="label-caps text-[11px] text-chalk-dim">{label}</div>
       {children}
     </div>
@@ -38,7 +38,7 @@ export function Scoreboard({
     <div
       role="group"
       aria-label="Your score"
-      className="grid grid-cols-2 divide-night-600/70 overflow-hidden rounded-lg border border-night-600/80 bg-night-950/70 shadow-[inset_0_1px_3px_rgb(0_0_0/0.5)] sm:grid-cols-[auto_minmax(200px,1fr)_auto_auto] sm:divide-x"
+      className="grid max-sm:w-full grid-cols-2 divide-night-600/70 overflow-hidden rounded-lg border border-night-600/80 bg-night-950/70 shadow-[inset_0_1px_3px_rgb(0_0_0/0.5)] sm:grid-cols-[auto_minmax(200px,1fr)_auto_auto] sm:divide-x"
     >
       <Cell label="Total XP">
         <div className="flex items-baseline gap-1.5">
@@ -62,14 +62,14 @@ export function Scoreboard({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={pct}
-            className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-night-800"
+            className="relative h-1.5 min-w-8 flex-1 overflow-hidden rounded-full bg-night-800"
           >
             <span
               className="absolute inset-y-0 left-0 rounded-full bg-[linear-gradient(90deg,var(--color-flood-600),var(--color-flood-400))] shadow-[0_0_10px_rgb(255_154_31/0.5)]"
               style={{ width: `${pct}%` }}
             />
           </span>
-          <span className="whitespace-nowrap text-xs text-chalk-dim">
+          <span className="sm:whitespace-nowrap text-xs text-chalk-dim">
             {r.next ? `${r.toNext} XP to ${r.next.title}` : 'Top of the ladder'}
           </span>
         </div>

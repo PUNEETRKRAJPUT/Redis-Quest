@@ -365,9 +365,14 @@ export function Segmented<T extends string>({
         : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
           ? -1
           : 0;
-    if (!d) return;
+    if (!d && e.key !== 'Home' && e.key !== 'End') return;
     e.preventDefault();
-    const n = (i + d + options.length) % options.length;
+    const n =
+      e.key === 'Home'
+        ? 0
+        : e.key === 'End'
+          ? options.length - 1
+          : (i + d + options.length) % options.length;
     const next = options[n];
     if (!next) return;
     onValueChange(next.value);

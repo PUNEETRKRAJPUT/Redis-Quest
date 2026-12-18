@@ -115,7 +115,7 @@ function Fixture({
       data-state={state}
       style={placement}
       className={clsx(
-        'group/fx relative flex min-w-0 hover:z-20 focus-within:z-20 flex-col rounded-lg border px-4 pb-4 pt-8 transition-[border-color,box-shadow,transform,background-color] duration-base ease-out-expo motion-ok:hover:-translate-y-0.5',
+        'group/fx relative flex min-w-0 hover:z-20 focus-within:z-20 flex-col rounded-lg border px-4 pb-4 pt-8 transition-[border-color,box-shadow,transform,translate,scale,background-color] duration-base ease-out-expo motion-ok:hover:-translate-y-0.5 has-[button:active]:border-sky motion-ok:has-[button:active]:scale-[0.985] motion-ok:has-[button:active]:duration-instant',
         state === 'complete' &&
           'border-flood-500/30 bg-[linear-gradient(180deg,rgb(255_154_31/0.12),rgb(17_24_51/0.92)_45%)] shadow-[inset_0_1px_0_rgb(255_179_71/0.2),0_18px_40px_-22px_rgb(255_154_31/0.5)]',
         state === 'current' &&
@@ -208,7 +208,7 @@ export function SeasonPath({
   const measure = useCallback(() => {
     const el = grid.current;
     if (!el || el.offsetWidth === 0) return;
-    setCols(el.offsetWidth >= 860 ? 4 : 2);
+    setCols(el.offsetWidth >= 860 ? 4 : el.offsetWidth >= 440 ? 2 : 1);
     const cards = [...el.querySelectorAll<HTMLElement>('[data-fixture]')];
     setGeo({
       w: el.offsetWidth,
@@ -236,12 +236,12 @@ export function SeasonPath({
   return (
     <div className="relative overflow-hidden rounded-xl border border-night-600/80 shadow-raise">
       <CampusScene lit={lit} />
-      <div className="relative px-6 pb-20 pt-12 lg:px-14">
+      <div className="relative px-6 pb-20 pt-16 lg:px-14">
         {geo && (
           <svg
             aria-hidden="true"
             focusable="false"
-            className="pointer-events-none absolute left-6 top-12 overflow-visible lg:left-14"
+            className="pointer-events-none absolute left-6 top-16 overflow-visible lg:left-14"
             width={geo.w}
             height={geo.h}
           >
@@ -252,7 +252,7 @@ export function SeasonPath({
             </defs>
             {geo.pts.slice(1).map((b, i) => {
               const a = geo.pts[i]!;
-              const d = segmentPath(a, b, geo.w, geo.card * 0.9);
+              const d = segmentPath(a, b, geo.w, cols === 1 ? 0 : geo.card * 0.9);
               const from = chapters[i]!;
               const fromState = states[i]!;
               // Fully lit after a complete fixture; partly lit out of the current one, by how far it got.
@@ -306,7 +306,7 @@ export function SeasonPath({
           aria-label="Season fixtures"
           className={clsx(
             'relative grid gap-x-5 gap-y-16',
-            cols === 4 ? 'grid-cols-4' : 'grid-cols-2',
+            cols === 4 ? 'grid-cols-4' : cols === 2 ? 'grid-cols-2' : 'grid-cols-1',
           )}
         >
           {chapters.map((c, i) => (

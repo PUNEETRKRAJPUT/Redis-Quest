@@ -52,7 +52,7 @@ function LevelRow({ level, n, current }: { level: MapLevel; n: number; current: 
       <span className="min-w-0 flex-1">
         <span
           className={clsx(
-            'block truncate text-md font-medium',
+            'block break-words text-md font-medium',
             locked ? 'text-chalk-dim' : 'text-chalk',
           )}
         >
@@ -64,7 +64,7 @@ function LevelRow({ level, n, current }: { level: MapLevel; n: number; current: 
         {MODE_ICON[level.mode as Mode] ?? null}
         {modeLabel(level.mode)}
       </span>
-      <span className="w-14 shrink-0 text-right font-mono text-xs tabular text-chalk-dim">
+      <span className="max-sm:hidden w-14 shrink-0 text-right font-mono text-xs tabular text-chalk-dim">
         {level.xp} XP
       </span>
       <Pill
@@ -88,7 +88,7 @@ function LevelRow({ level, n, current }: { level: MapLevel; n: number; current: 
     </>
   );
   const row =
-    'group/row flex items-center gap-3 rounded-md border px-3 py-2 no-underline transition-[background-color,border-color] duration-fast';
+    'group/row flex min-h-11 items-center gap-1.5 sm:gap-3 rounded-md border px-2 sm:px-3 py-2 no-underline transition-[background-color,border-color,scale] duration-fast';
   return (
     <li className="break-inside-avoid pb-1.5">
       {locked ? (
@@ -106,7 +106,7 @@ function LevelRow({ level, n, current }: { level: MapLevel; n: number; current: 
           prefetch={false}
           className={clsx(
             row,
-            'cursor-pointer',
+            'cursor-pointer active:bg-night-700 motion-ok:active:scale-[0.99]',
             current
               ? 'border-flood-500/50 bg-flood-500/[0.07] hover:bg-flood-500/[0.12]'
               : 'border-night-600/50 bg-night-900/60 hover:border-night-600 hover:bg-night-800',
@@ -148,7 +148,7 @@ export function FixtureDetail({
       className="overflow-hidden"
     >
       <header className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-night-600/70 bg-night-950/30 px-5 py-4">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-md:basis-full">
           <div className="label-caps text-[11px] text-chalk-dim">
             Match {matchNumber(index)} ·{' '}
             {state === 'complete' ? 'Complete' : state === 'upcoming' ? 'Locked' : 'In play'}
@@ -162,7 +162,7 @@ export function FixtureDetail({
             </p>
           ) : null}
         </div>
-        <div className="w-60 shrink-0">
+        <div className="w-full sm:w-60 shrink-0">
           <ProgressBar
             value={passed}
             max={Math.max(1, total)}
@@ -185,7 +185,7 @@ export function FixtureDetail({
           </Button>
         ) : null}
       </header>
-      <ol className="gap-x-6 p-4 lg:columns-2" aria-label={`${chapter.title} levels`}>
+      <ol className="gap-x-6 p-2 sm:p-4 lg:columns-2" aria-label={`${chapter.title} levels`}>
         {chapter.levels.map((l, i) => (
           <LevelRow key={l.id} level={l} n={i + 1} current={l.id === currentId} />
         ))}

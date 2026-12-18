@@ -55,7 +55,10 @@ export function Brand() {
 export function NavLinks({ current }: { current: Route | null }) {
   const reduced = useReducedMotion();
   return (
-    <nav aria-label="Main" className="flex items-center gap-0.5">
+    <nav
+      aria-label="Main"
+      className="flex items-center gap-0.5 max-[900px]:order-last max-[900px]:w-full max-[900px]:justify-evenly"
+    >
       {NAV.map((n) => {
         const Icon = n.icon;
         const on = isActive(n, current);
@@ -78,7 +81,12 @@ export function NavLinks({ current }: { current: Route | null }) {
               )}
             >
               <Icon size={16} aria-hidden className={clsx(on && 'text-flood-400')} />
-              <span className={clsx('whitespace-nowrap', !on && 'max-[1239px]:sr-only')}>
+              <span
+                className={clsx(
+                  'whitespace-nowrap',
+                  on ? 'max-sm:sr-only' : 'max-[1239px]:sr-only',
+                )}
+              >
                 {n.label}
               </span>
               {on && (
@@ -86,7 +94,7 @@ export function NavLinks({ current }: { current: Route | null }) {
                   layoutId="hud-active"
                   aria-hidden
                   transition={reduced ? { duration: 0 } : SPRING.card}
-                  className="absolute inset-x-2 -bottom-[9px] h-[2px] rounded-full bg-flood-500 shadow-[0_0_10px_1px_rgb(255_154_31/0.7)]"
+                  className="absolute inset-x-2 -bottom-[9px] max-[900px]:bottom-0 h-[2px] rounded-full bg-flood-500 shadow-[0_0_10px_1px_rgb(255_154_31/0.7)]"
                 />
               )}
             </QuestLink>
@@ -119,7 +127,7 @@ export function StatusLight({
   const s = stackLight(ws, redisUp);
   const look = LIGHT[s.text];
   return (
-    <div className="flex h-8 items-center gap-2 rounded-full border border-night-600/70 bg-night-900/70 pl-3 pr-3.5">
+    <div className="flex h-8 items-center gap-2 rounded-full max-sm:px-2 border border-night-600/70 bg-night-900/70 pl-3 pr-3.5">
       <span
         role="img"
         aria-label={s.label}
@@ -127,7 +135,10 @@ export function StatusLight({
       />
       <span
         data-testid="conn-state"
-        className={clsx('label-caps text-sm leading-none tracking-[0.12em]', look.text)}
+        className={clsx(
+          'label-caps text-sm leading-none tracking-[0.12em] max-sm:sr-only',
+          look.text,
+        )}
       >
         {s.text}
       </span>
@@ -147,7 +158,7 @@ export function ScorePlate({ name, xp }: { name: string; xp: number }) {
         aria-label={`${name}, ${r.rank.title}, ${xp} XP. ${tip}.`}
         className="group/plate relative flex h-10 items-center gap-3.5 rounded-md border border-night-600/70 bg-night-900/70 px-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] transition-colors duration-fast hover:border-chalk-faint/50 hover:bg-night-800"
       >
-        <span className="flex min-w-0 flex-col">
+        <span className="flex min-w-0 flex-col max-sm:hidden">
           <span className="label-caps max-w-[120px] truncate text-md leading-[15px] text-chalk">
             {name}
           </span>
@@ -195,16 +206,16 @@ export function Hud({
   return (
     <header
       data-ds=""
-      className="relative flex h-14 items-center gap-3 border-b border-night-600/70 bg-night-950/85 px-4 backdrop-blur-md before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-full before:bg-[radial-gradient(40%_120%_at_50%_-40%,rgb(255_154_31/0.08),transparent)]"
+      className="relative flex h-14 items-center gap-3 max-[900px]:h-auto max-[900px]:flex-wrap max-[900px]:gap-1 max-[900px]:px-2 max-[900px]:pt-1 border-b border-night-600/70 bg-night-950/85 px-4 backdrop-blur-md [@media(prefers-reduced-transparency:reduce)]:bg-night-950 [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none contrast-more:bg-night-950 contrast-more:border-chalk-dim before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-full before:bg-[radial-gradient(40%_120%_at_50%_-40%,rgb(255_154_31/0.08),transparent)]"
     >
       <Brand />
       <Suspense fallback={<NavLinks current={null} />}>
         <ActiveNav />
       </Suspense>
-      <div className="relative ml-auto flex items-center gap-2.5">
+      <div className="relative ml-auto flex items-center gap-2.5 max-sm:gap-1">
         <StatusLight ws={ws} redisUp={redisUp} />
         {progress ? <ScorePlate name={progress.player.name} xp={progress.xp} /> : null}
-        <span aria-hidden className="mx-0.5 h-6 w-px bg-night-600/70" />
+        <span aria-hidden className="mx-0.5 h-6 w-px bg-night-600/70 max-sm:hidden" />
         <IconButton
           label={sound ? 'Turn sound off' : 'Turn sound on'}
           icon={sound ? <Volume2 size={16} className="text-flood-400" /> : <VolumeX size={16} />}

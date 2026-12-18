@@ -171,3 +171,19 @@ test('the map waits for chapters with a loading state', () => {
   expect(html).toContain('Loading the map...');
   expect(html).not.toContain('data-testid="chapter-map"');
 });
+
+test('the match picker counts the loaded season and marks only the active fixture', () => {
+  useQuest.setState({ chapters: season(), progress: progress() });
+  const html = renderToStaticMarkup(<ChapterMap />);
+  expect(html).toContain('3 match nights · 8 levels');
+  expect(html).toContain('Browse levels');
+  expect(html).toContain('Show on map');
+  expect(html).toContain('aria-label="Choose a match"');
+  const matches = html.match(/<button[^>]+role="radio"[^>]*>/g) ?? [];
+  expect(matches).toHaveLength(3);
+  expect(matches[0]).toContain('aria-checked="false"');
+  expect(matches[1]).toContain('aria-checked="true"');
+  expect(matches[1]).toContain('tabindex="0"');
+  expect(matches[2]).toContain('aria-checked="false"');
+  expect(html).toContain('Chapter ch2, Locked');
+});
