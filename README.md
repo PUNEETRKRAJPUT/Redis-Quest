@@ -10,9 +10,9 @@ what you fixed.
 Redis Quest is an independent project. It is not affiliated with or endorsed by Redis, and it does not use Redis's
 logo or visual identity. Nobody except its author has played it through yet: see [Status](#status).
 
-A docs site with the screenshots, the full level catalogue, an index of the commands each level uses and a page on how
-levels are graded is generated from this repository: run `pnpm --filter @quest/shared build` and then
-`node scripts/site/build.mjs`, and open `site/index.html`. <!-- SITE-LINK: put the published address here once GitHub Pages is on -->
+[Explore the Redis Quest documentation](https://puneetrkrajput.github.io/Redis-Quest/) for screenshots,
+the level catalogue, the command index and the grading guide. To build the same pages locally, run
+`pnpm --filter @quest/shared build` followed by `node scripts/site/build.mjs`, then open `site/index.html`.
 
 ![The season map: each chapter a match night with its incident, each level a ball in an over](docs/img/map.jpg)
 

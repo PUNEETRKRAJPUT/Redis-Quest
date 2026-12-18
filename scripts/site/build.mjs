@@ -7,7 +7,7 @@
 // (packages/shared/dist), so the catalogue can never disagree with what the engine would load.
 //
 // The site is plain HTML and one stylesheet. It loads nothing from another origin: no fonts, no scripts,
-// no analytics, no embeds. Links to GitHub are ordinary links the reader may follow.
+// no analytics, no embeds. Links to GitHub and the project directory are ordinary links.
 
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -165,8 +165,9 @@ ${body}
     <div class="wrap">
       <p>Redis Quest is an independent project, MIT licensed. It is not affiliated with or endorsed by Redis.
       All names, colleges and the league in the story are fictional.</p>
-      <p><a href="${REPO_URL}">Source on GitHub</a>. This page is generated from the repository by
-      <code>scripts/site/build.mjs</code>; it loads nothing from any other site.</p>
+      <p><a href="${REPO_URL}">Source on GitHub</a> &middot;
+      <a href="https://puneetrkrajput.github.io/projects/">All projects by Puneet Kumar</a></p>
+      <p><code>scripts/site/build.mjs</code> builds this page from the repository. It loads no external resources.</p>
     </div>
   </footer>
 </body>
